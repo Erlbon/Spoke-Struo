@@ -1,0 +1,41 @@
+# Spoke-Struo
+
+The Code room's engine for [Roda](https://github.com/Erlbon/Roda): the part that runs AI agents and other jobs in the
+background. *Struo* is Latin for "I build, I arrange". Like every Roda Spoke, it has a repository and a licence of its
+own: Apache 2.0.
+
+**State (12 Dec 2026): just started.** What is here is the test dispatcher, a set of PowerShell scripts, moved over from
+Roda's `docs/code-room-dispatcher-prototype`. The real dispatcher, the Claude Code adapter, the queue panel and the
+quota strip are not built yet. The design and what is decided is in [docs/DESIGN.md](docs/DESIGN.md).
+
+## What it is for
+
+- A **dispatcher**: its own process, started by Windows Task Scheduler while the user is logged on. It runs *jobs*. A job
+  is a condition ("after 14:00", "when this file exists", "when that process has ended") plus a command line. Claude Code,
+  Codex, Gemini CLI or a plain script differ only in the command line. A job outlives the tick that started it.
+- **Adapters**, one small file per agent: how to start it without a window, where its answer is, where its quota comes
+  from. Claude Code gets the first one; other agents run as plain commands until an adapter is asked for.
+- **The Code room in Roda** only shows the queue, the log and the results, and adds, allows or cancels jobs. Roda works
+  without the dispatcher, and the dispatcher works without Roda.
+- **A quota strip**: the 5-hour and weekly limits, with the age of the numbers. Never a guessed number: "unknown" when
+  no source is known.
+
+## The test dispatcher (`dispatcher/`)
+
+Windows PowerShell 5.1, a per-user scheduled task (no administrator rights), Windows 11 x64.
+
+| File | What it does |
+|---|---|
+| `install.ps1` | Registers the task `AgentDispatcherTest`: every minute, hidden |
+| `dispatcher.ps1` | One tick: starts due jobs, at most two at once; writes a heartbeat and a log line |
+| `runjob.ps1` | Runs one job and writes its result |
+| `enqueue.ps1` | Adds a job: `-After <time>`, `-FileExists <path>`, `-ProcessExited <pid>`, or none |
+| `uninstall.ps1` | Removes the task |
+| `statusline-dump.ps1` | A Claude Code status-line script: writes the JSON it receives, with the plan limits, to a file |
+| `tests/` | Scripts for what was measured on 11 and 12 Dec 2026 (a job outliving its tick, parentage, the closed-app proof) |
+
+What was measured with it is in Roda's `docs/code-room-dispatcher-handover.md`.
+
+## Not done yet
+
+See [docs/DESIGN.md](docs/DESIGN.md), section "Not built".

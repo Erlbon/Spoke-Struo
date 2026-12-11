@@ -1,0 +1,80 @@
+# Agent job dispatcher, TEST version. One tick: start due jobs. Task Scheduler runs it every minute.
+# Agent-neutral: a job is a condition plus a command line. Any AI agent is just a different command line.
+# ASCII only (Windows PowerShell 5.1 reads BOM-less files as ANSI).
+$ErrorActionPreference = 'Stop'
+$root = $PSScriptRoot
+$maxRunning = 2
+
+function Write-Log([string]$msg) {
+    $line = '{0} {1}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $msg
+    Add-Content -LiteralPath (Join-Path $root 'dispatcher.log') -Value $line -Encoding ASCII
+}
+
+# One tick at a time: the lock is held for the life of this process.
+$lock = $null
+try {
+    $lock = [IO.File]::Open((Join-Path $root 'dispatcher.lock'), 'OpenOrCreate', 'ReadWrite', 'None')
+} catch {
+    exit 0
+}
+
+try {
+    foreach ($d in 'queue', 'running', 'done', 'logs') {
+        New-Item -ItemType Directory -Force -Path (Join-Path $root $d) | Out-Null
+    }
+
+    # Heartbeat: proves the scheduler is calling us. The quota line is a placeholder: no quota source in this test.
+    $hb = @((Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), ('user: ' + $env:USERNAME), 'quota: unknown (no quota source in this test version)')
+    Set-Content -LiteralPath (Join-Path $root 'heartbeat.txt') -Value $hb -Encoding ASCII
+
+    # 1. Running jobs whose wrapper process vanished without writing a result: mark them lost.
+    foreach ($f in Get-ChildItem -LiteralPath (Join-Path $root 'running') -Filter '*.json' -ErrorAction SilentlyContinue) {
+        $job = Get-Content -LiteralPath $f.FullName -Raw | ConvertFrom-Json
+        $alive = $false
+        if ($job.runnerPid) {
+            $p = Get-Process -Id $job.runnerPid -ErrorAction SilentlyContinue
+            if ($p -and $p.ProcessName -eq 'powershell') { $alive = $true }
+        }
+        if (-not $alive) {
+            $job | Add-Member -NotePropertyName state -NotePropertyValue 'lost' -Force
+            $job | Add-Member -NotePropertyName endedAt -NotePropertyValue (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') -Force
+            $job | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $root ('done\' + $f.Name)) -Encoding ASCII
+            Remove-Item -LiteralPath $f.FullName -Force
+            Write-Log ("LOST " + $job.id + " (runner process is gone, no result written)")
+        }
+    }
+
+    # 2. Start due jobs, oldest first, up to the limit.
+    $running = @(Get-ChildItem -LiteralPath (Join-Path $root 'running') -Filter '*.json' -ErrorAction SilentlyContinue).Count
+    foreach ($f in Get-ChildItem -LiteralPath (Join-Path $root 'queue') -Filter '*.json' -ErrorAction SilentlyContinue | Sort-Object Name) {
+        if ($running -ge $maxRunning) { break }
+        $job = Get-Content -LiteralPath $f.FullName -Raw | ConvertFrom-Json
+        $due = $true
+        $c = $job.condition
+        if ($c) {
+            switch ($c.type) {
+                'after'         { $due = ((Get-Date) -ge [datetime]$c.at) }
+                'fileExists'    { $due = (Test-Path -LiteralPath $c.path) }
+                'processExited' { $due = (-not (Get-Process -Id ([int]$c.pid) -ErrorAction SilentlyContinue)) }
+                default         { $due = $false; Write-Log ("SKIP " + $job.id + " unknown condition type " + $c.type) }
+            }
+        }
+        if (-not $due) { continue }
+
+        $runPath = Join-Path $root ('running\' + $f.Name)
+        Move-Item -LiteralPath $f.FullName -Destination $runPath -Force
+        $runner = Join-Path $root 'runjob.ps1'
+        $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', ('"' + $runner + '"'), '-JobFile', ('"' + $runPath + '"'))
+        $proc = Start-Process -FilePath 'powershell.exe' -ArgumentList $argList -WindowStyle Hidden -PassThru
+        $job | Add-Member -NotePropertyName runnerPid -NotePropertyValue $proc.Id -Force
+        $job | Add-Member -NotePropertyName state -NotePropertyValue 'running' -Force
+        $job | Add-Member -NotePropertyName startedAt -NotePropertyValue (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') -Force
+        $job | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $runPath -Encoding ASCII
+        Write-Log ("START " + $job.id + " (" + $job.agent + ") runner pid " + $proc.Id)
+        $running++
+    }
+} catch {
+    Write-Log ("ERROR " + $_.Exception.Message)
+} finally {
+    if ($lock) { $lock.Dispose() }
+}
