@@ -1,0 +1,46 @@
+# Spoke-Struo: design and decisions
+
+Decided by Erlend on 11 and 12 Dec 2026 (Roda's `docs/ROADMAP.md`, section 3ah, cards 2750 to 2755; the measurements and
+his words are in Roda's `docs/code-room-dispatcher-handover.md`). Platform of everything measured: Windows 11 x64,
+Windows PowerShell 5.1, Claude Code 2.1.303.
+
+## Decisions
+
+| Card | Decision |
+|---|---|
+| 2750A | The dispatcher's code lives here, in Spoke-Struo: one repo for the Code room's engine, the dispatcher its first part. |
+| 2751A | The quota numbers come from what a program outside the Claude app can read, measured first. Answer (12 Dec, about 00:10): the strip shows the account the terminal `claude` command uses (Max), labelled "Claude Code CLI (Max)", filled from a status-line file, with the file's age shown. The Claude app's own account (Team) can be added later. |
+| 2752B | A job may carry a quota limit ("do not start while the 5-hour limit is above 80%", or "wait for the reset"). A job without a limit starts as today. |
+| 2753A | Claude Code gets the first adapter. Other agents run as plain commands until they are installed and an adapter is asked for. |
+| 2754B | A real agent prompt job waits in the queue until Erlend presses Allow in the Code room. Scripts (a build check, a VM test) start on their own. |
+| 2755A | The scheduled task runs only while the user is logged on: no stored password, nothing runs at the sign-in screen. |
+
+## Rules that follow
+
+- **Agent-neutral jobs.** A job is a condition plus a command line; an adapter only helps with the start, the answer and
+  the quota.
+- **Its own process.** The dispatcher is not inside Roda (a shell can be restarted or killed). Task Scheduler starts it.
+- **Storage in the normal user profile**, not under the Claude app's private AppData copy (a process the app starts
+  writes to a private copy of `%LOCALAPPDATA%`). Nothing private goes into this public repository.
+- **Guard rails.** At most two jobs at once, a clock-timed log line before each job starts, no network shares.
+- **No guessed numbers.** A quota with no known source shows "unknown"; one from a file shows its age.
+
+## What the quota measurement found (12 Dec 2026)
+
+- `claude` has no usage command. The Claude app's `plan-usage-history.json` is sampled rarely and has no reset times.
+- A Claude Code **status-line script** receives `rate_limits.five_hour` and `rate_limits.seven_day`, each with
+  `used_percentage` and `resets_at` (Unix seconds); no per-model weekly figure. It runs only in an interactive terminal
+  `claude` session: not in print mode (`claude -p`), and not in a Code-tab session. So the numbers are fresh only while
+  such a session runs, and the strip must show their age.
+- The terminal `claude` and the Claude app were signed in to different accounts (Max and Team), with different numbers.
+- Reading usage with the OAuth token from the credentials file is not documented and handles a credential: not done.
+
+## Not built
+
+- The dispatcher proper (the test version is `dispatcher/`).
+- The Claude Code adapter (2753A), including the status-line file the quota strip reads.
+- The queue panel with Allow and Cancel (2754B), in Roda's Code room.
+- Quota limits on jobs (2752B), which need the quota source above.
+- The quota strip in the Code room (2751A).
+- Not tested: the closed-app proof, a real `claude -p` job, sleep and reboot, other agents, waking a running session when a
+  job ends.

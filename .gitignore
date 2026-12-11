@@ -1,0 +1,18 @@
+# The dispatcher's own working folders and files (made next to the scripts when they run)
+dispatcher/queue/
+dispatcher/running/
+dispatcher/done/
+dispatcher/logs/
+dispatcher/dispatcher.log
+dispatcher/dispatcher.lock
+dispatcher/heartbeat.txt
+dispatcher/statusline-dump.json
+dispatcher/statusline-log.txt
+
+# .NET and Visual Studio, for the engine library that comes later
+[Bb]in/
+[Oo]bj/
+.vs/
+*.user
+*.log
+TestResults/
