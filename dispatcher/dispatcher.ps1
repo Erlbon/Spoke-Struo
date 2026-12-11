@@ -5,6 +5,12 @@ $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $maxRunning = 2
 
+# Job files are UTF-8 (a prompt may hold any letters); Windows PowerShell 5.1 would read them as ANSI by default.
+function Read-Job([string]$path) { return ([IO.File]::ReadAllText($path) | ConvertFrom-Json) }
+function Write-Job($job, [string]$path) {
+    [IO.File]::WriteAllText($path, ($job | ConvertTo-Json -Depth 6), (New-Object Text.UTF8Encoding($false)))
+}
+
 function Write-Log([string]$msg) {
     $line = '{0} {1}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $msg
     Add-Content -LiteralPath (Join-Path $root 'dispatcher.log') -Value $line -Encoding ASCII
@@ -29,7 +35,7 @@ try {
 
     # 1. Running jobs whose wrapper process vanished without writing a result: mark them lost.
     foreach ($f in Get-ChildItem -LiteralPath (Join-Path $root 'running') -Filter '*.json' -ErrorAction SilentlyContinue) {
-        $job = Get-Content -LiteralPath $f.FullName -Raw | ConvertFrom-Json
+        $job = Read-Job $f.FullName
         $alive = $false
         if ($job.runnerPid) {
             $p = Get-Process -Id $job.runnerPid -ErrorAction SilentlyContinue
@@ -38,7 +44,7 @@ try {
         if (-not $alive) {
             $job | Add-Member -NotePropertyName state -NotePropertyValue 'lost' -Force
             $job | Add-Member -NotePropertyName endedAt -NotePropertyValue (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') -Force
-            $job | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $root ('done\' + $f.Name)) -Encoding ASCII
+            Write-Job $job (Join-Path $root ('done\' + $f.Name))
             Remove-Item -LiteralPath $f.FullName -Force
             Write-Log ("LOST " + $job.id + " (runner process is gone, no result written)")
         }
@@ -48,7 +54,9 @@ try {
     $running = @(Get-ChildItem -LiteralPath (Join-Path $root 'running') -Filter '*.json' -ErrorAction SilentlyContinue).Count
     foreach ($f in Get-ChildItem -LiteralPath (Join-Path $root 'queue') -Filter '*.json' -ErrorAction SilentlyContinue | Sort-Object Name) {
         if ($running -ge $maxRunning) { break }
-        $job = Get-Content -LiteralPath $f.FullName -Raw | ConvertFrom-Json
+        $job = Read-Job $f.FullName
+        # A job that needs Allow (card 2754B: a real agent prompt costs quota) waits until allowedAt is set.
+        if ($job.needsAllow -and -not $job.allowedAt) { continue }
         $due = $true
         $c = $job.condition
         if ($c) {
@@ -69,7 +77,7 @@ try {
         $job | Add-Member -NotePropertyName runnerPid -NotePropertyValue $proc.Id -Force
         $job | Add-Member -NotePropertyName state -NotePropertyValue 'running' -Force
         $job | Add-Member -NotePropertyName startedAt -NotePropertyValue (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') -Force
-        $job | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $runPath -Encoding ASCII
+        Write-Job $job $runPath
         Write-Log ("START " + $job.id + " (" + $job.agent + ") runner pid " + $proc.Id)
         $running++
     }

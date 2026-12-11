@@ -38,9 +38,10 @@ Windows PowerShell 5.1, Claude Code 2.1.303.
 ## Not built
 
 - The dispatcher proper (the test version is `dispatcher/`).
-- The Claude Code adapter (2753A), including the status-line file the quota strip reads.
-- The queue panel with Allow and Cancel (2754B), in Roda's Code room.
+- Built 12 Dec 2026, not yet run with a real prompt: the Claude Code adapter (2753A), including the status-line file the
+  quota strip reads, and the Allow gate in the dispatcher (the start of 2754B). See [ADAPTER-CLAUDE-CODE.md](ADAPTER-CLAUDE-CODE.md).
+- The queue panel with Allow and Cancel (2754B), in Roda's Code room, and a Cancel for jobs.
 - Quota limits on jobs (2752B), which need the quota source above.
 - The quota strip in the Code room (2751A).
-- Not tested: the closed-app proof, a real `claude -p` job, sleep and reboot, other agents, waking a running session when a
+- Not tested: a real `claude -p` job through the adapter, the status line feeding the new quota file from a live terminal, the closed-app proof, a real `claude -p` job, sleep and reboot, other agents, waking a running session when a
   job ends.
