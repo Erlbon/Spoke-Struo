@@ -4,8 +4,24 @@
 $ErrorActionPreference = 'Stop'
 $scripts = $PSScriptRoot
 . (Join-Path $scripts 'common.ps1')
+. (Join-Path $scripts 'adapters\claude-code.ps1')
+. (Join-Path $scripts 'quota-limit.ps1')
 $root = Get-DispatcherDataRoot
 $maxRunning = 2
+
+# Keeps what a quota limit found in the queued job's own file (the time it waits for, why it is held), so the Code
+# room's Jobs list can say so. The file is read again just before it is written, so an Allow or a Cancel made a
+# moment ago is not lost; it is written only when something changed.
+function Set-JobQuotaFields([string]$path, $resetAt, $hold) {
+    $j = Read-Job $path
+    $holdJson = if ($hold) { ($hold | ConvertTo-Json -Compress) } else { '' }
+    $oldHold = if ($j.PSObject.Properties['quotaHold'] -and $j.quotaHold) { ($j.quotaHold | ConvertTo-Json -Compress) } else { '' }
+    $oldReset = if ($j.PSObject.Properties['quotaResetAt']) { [string]$j.quotaResetAt } else { '' }
+    if ($holdJson -eq $oldHold -and [string]$resetAt -eq $oldReset) { return }
+    $j | Add-Member -NotePropertyName quotaHold -NotePropertyValue $hold -Force
+    if ($resetAt) { $j | Add-Member -NotePropertyName quotaResetAt -NotePropertyValue ([string]$resetAt) -Force }
+    Write-Job $j $path
+}
 
 function Write-Log([string]$msg) {
     $line = '{0} {1}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $msg
@@ -25,8 +41,9 @@ try {
         New-Item -ItemType Directory -Force -Path (Join-Path $root $d) | Out-Null
     }
 
-    # Heartbeat: proves the scheduler is calling us. The quota line is a placeholder: no quota source in this test.
-    $hb = @((Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), ('user: ' + $env:USERNAME), 'quota: unknown (no quota source in this test version)')
+    # Heartbeat: proves the scheduler is calling us. The quota line is what the quota file says now (or why it says nothing).
+    $quota = Get-ClaudeQuota
+    $hb = @((Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), ('user: ' + $env:USERNAME), (Get-QuotaHeartbeatLine $quota))
     Set-Content -LiteralPath (Join-Path $root 'heartbeat.txt') -Value $hb -Encoding ASCII
 
     # 1. Running jobs whose wrapper process vanished without writing a result: mark them lost.
@@ -53,6 +70,21 @@ try {
         $job = Read-Job $f.FullName
         # A job that needs Allow (card 2754B: a real agent prompt costs quota) waits until allowedAt is set.
         if ($job.needsAllow -and -not $job.allowedAt) { continue }
+        # A job with a quota limit (card 2752B) starts only when the limit is met on a fresh reading; else it is held.
+        if ($job.PSObject.Properties['quotaLimit'] -and $job.quotaLimit) {
+            $keptReset = if ($job.PSObject.Properties['quotaResetAt']) { $job.quotaResetAt } else { $null }
+            $t = Test-QuotaLimit -Limit $job.quotaLimit -Quota $quota -ResetAt $keptReset
+            if (-not $t.ok) {
+                $hold = $null
+                if ($t.hold) { $hold = [ordered]@{ reason = $t.hold.reason; window = $t.hold.window; used = $t.hold.used; max = $t.hold.max; resetsAt = $t.hold.resetsAt } }
+                Set-JobQuotaFields $f.FullName $t.resetAt $hold
+                continue
+            }
+            if ($job.PSObject.Properties['quotaHold'] -and $job.quotaHold) {
+                Set-JobQuotaFields $f.FullName $t.resetAt $null
+                $job = Read-Job $f.FullName
+            }
+        }
         $due = $true
         $c = $job.condition
         if ($c) {

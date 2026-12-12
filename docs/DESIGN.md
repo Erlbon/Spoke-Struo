@@ -41,8 +41,15 @@ Windows PowerShell 5.1, Claude Code 2.1.303.
 - Built 12 Dec 2026, run once with a real prompt (a Haiku "ok", see the adapter note): the Claude Code adapter (2753A), including the status-line file the
   quota strip reads, and the Allow gate in the dispatcher (the start of 2754B). See [ADAPTER-CLAUDE-CODE.md](ADAPTER-CLAUDE-CODE.md).
 - Built 12 Dec 2026: the data folder moved to `%USERPROFILE%\.spoke-struo\dispatcher` and `cancel-job.ps1` (for the queue panel, 2754B). The panel itself, in Roda's Code room, is Roda's.
-- Quota limits on jobs (2752B), which need the quota source above.
-- The quota strip in the Code room (2751A).
+- Built 12 Dec 2026: quota limits on jobs (2752B), `dispatcher/quota-limit.ps1`. A job may carry `quotaLimit`
+  (`fiveHourMaxPercent`, `weekMaxPercent`, or `waitForFiveHourReset`); `enqueue-claude.ps1 -MaxFiveHourPercent 80`,
+  `-MaxWeekPercent 90`, `-WaitForFiveHourReset`. A limited job starts only on a fresh quota reading (not older than an
+  hour, and the window not reset since it was written); no file, an old file or a reset window means the quota is
+  unknown and the job is **held**, with the reason in its file (`quotaHold`) for the Jobs list. "Above 80%" means more
+  than 80, so exactly 80 may start. A "wait for the reset" job keeps the reset time from the first fresh reading
+  (`quotaResetAt`) and starts when it comes, needing no reading then. A job without a limit starts as before. The
+  heartbeat's quota line is now the real numbers and their age. Only a terminal Claude Code session feeds the quota
+  file, so a limited job waits until the status line has run (see the adapter note).
 - Tested 12 Dec 2026, 20:26 to 20:29: a real Claude Code job through Task Scheduler (queued, held for Allow, allowed, started by the tick, answer "ok"); see [ADAPTER-CLAUDE-CODE.md](ADAPTER-CLAUDE-CODE.md).
 - Not tested: the status line feeding the new quota file from a live terminal, the closed-app proof, sleep and reboot, other agents, waking a running session when a
   job ends.
