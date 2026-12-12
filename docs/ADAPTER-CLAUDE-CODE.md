@@ -76,9 +76,16 @@ and `logs\<id>.result.txt` held "ok". The list price shown for the run was about
 tick launched by hand, not from Task Scheduler. The run leaves a normal Claude Code session in the user's history for its
 work folder (`--no-session-persistence` would avoid that; the adapter does not set it).
 
+**From Task Scheduler (12 Dec 2026, 20:26 to 20:29, with Erlend's yes):** `install.ps1` registered the task
+`AgentDispatcherTest`; one job (`-Name schedtest`, Haiku, one turn, same prompt) was queued and waited for Allow through the
+scheduler's first tick (heartbeat 20:27:32); after `allow-job.ps1` (20:27:42) the next tick started it (20:28:33), and it
+ended at 20:28:42 with state `done`, exit 0, answer "ok", cost about 0.0055 US dollars. The scheduled `claude` found its
+path and its login. The queue lived in the user-profile data folder (`%USERPROFILE%\.spoke-struo\dispatcher`). Not yet
+seen: the same job through Roda's Jobs list (Allow pressed there), which needs a Roda build with the list.
+
 ## Not verified
 
 - The status line feeding the file from a live terminal session. The same script's earlier version (a plain dump) was
   seen running in one on 12 Dec 2026; this version was tested only with made-up input.
-- Whether a job started from Task Scheduler finds `claude` on its path (the prototype ran `claude --version` from the
-  scheduler on 11 Dec 2026, so it should).
+- Sleep and reboot (a job across them), and a job that runs longer than the scheduler's 10-minute limit for one tick
+  (the job's own process should outlive the tick, as measured on 11 Dec 2026, but a long `claude` run is untested).
