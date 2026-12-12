@@ -66,11 +66,18 @@ read or kept. No plan found: the label is "Claude Code CLI".
 No per-model weekly figure on this route. The Claude app's own account (Team) is not covered here (Erlend's answer A to
 card 2751A).
 
+## Verified with a real run
+
+On 12 Dec 2026 (Windows 11 x64, Claude Code 2.1.303, the terminal account, Max), with Erlend's yes: one job through
+`enqueue-claude.ps1`, `allow-job.ps1` and a dispatcher tick, prompt "Reply with the single word ok.", `-Model haiku
+-MaxTurns 1`. It ended in about 11 seconds with state `done`, exit code 0; `Read-ClaudeCodeResult` read the real output
+(a single JSON object with `result`, `is_error`, `session_id`, `total_cost_usd`, `num_turns`, `duration_ms`, `subtype`),
+and `logs\<id>.result.txt` held "ok". The list price shown for the run was about 0.006 US dollars. The run started from a
+tick launched by hand, not from Task Scheduler. The run leaves a normal Claude Code session in the user's history for its
+work folder (`--no-session-persistence` would avoid that; the adapter does not set it).
+
 ## Not verified
 
-- **A real `claude -p --output-format json` run.** The parser follows the documented shape and is tested on made-up output,
-  and the dispatcher on a stand-in program. No real prompt has been run through it: that costs quota, so it needs
-  Erlend's yes first.
 - The status line feeding the file from a live terminal session. The same script's earlier version (a plain dump) was
   seen running in one on 12 Dec 2026; this version was tested only with made-up input.
 - Whether a job started from Task Scheduler finds `claude` on its path (the prototype ran `claude --version` from the
