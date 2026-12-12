@@ -1,0 +1,104 @@
+// Spoke-Struo. Licensed under the Apache License 2.0.
+using System;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Windows;
+using System.Windows.Controls;
+using Struo.Core;
+using Struo.Pictures;
+
+namespace Struo
+{
+    public static class App
+    {
+        /// <summary>Struo's parts. A new one (local models, say) is added here.</summary>
+        private static IStruoModule[] Modules() => new IStruoModule[] { new PicturesModule() };
+
+        [STAThread]
+        public static void Main()
+        {
+            string data = SettingsStore.DefaultFolder;
+            // One Struo for each data folder; starting it again brings the open one forward.
+            string name = "Local\\Struo-" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+                System.Text.Encoding.UTF8.GetBytes(Path.GetFullPath(data).ToLowerInvariant())), 0, 8);
+            using var show = new EventWaitHandle(false, EventResetMode.AutoReset, name, out bool first);
+            if (!first) { show.Set(); return; }
+
+            var app = new Application { ThemeMode = ThemeMode.System, ShutdownMode = ShutdownMode.OnMainWindowClose };
+            app.DispatcherUnhandledException += (s, e) =>
+            {
+                MessageBox.Show(e.Exception.Message, "Struo", MessageBoxButton.OK, MessageBoxImage.Warning);
+                e.Handled = true;
+            };
+            var window = new MainWindow(new SettingsStore(data), Modules());
+            ThreadPool.RegisterWaitForSingleObject(show, (s, t) => window.Dispatcher.BeginInvoke(() =>
+            {
+                if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
+                window.Activate();
+            }), null, -1, false);
+            app.Run(window);
+        }
+    }
+
+    internal sealed class WindowPlace
+    {
+        public double Left { get; set; }
+        public double Top { get; set; }
+        public double Width { get; set; }
+        public double Height { get; set; }
+        public bool OnTop { get; set; }
+    }
+
+    internal sealed class MainWindow : Window, IStruoHost
+    {
+        private readonly SettingsStore _store;
+        private readonly TextBlock _status = new TextBlock { Margin = new Thickness(12, 5, 12, 8), Opacity = 0.75, TextTrimming = TextTrimming.CharacterEllipsis };
+
+        public MainWindow(SettingsStore store, IStruoModule[] modules)
+        {
+            _store = store;
+            Title = modules.Length == 1 ? "Struo – " + modules[0].Title : "Struo";
+            var place = store.Load<WindowPlace>("window");
+            Width = 1100; Height = 720; MinWidth = 620; MinHeight = 400;
+            WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            var screens = new Rect(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop, SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight);
+            if (place.Width >= MinWidth && place.Height >= MinHeight && screens.Contains(new Point(place.Left + place.Width / 2, place.Top + 20)))
+            {
+                WindowStartupLocation = WindowStartupLocation.Manual;
+                Left = place.Left; Top = place.Top; Width = place.Width; Height = place.Height;
+            }
+            Topmost = place.OnTop;
+
+            var onTop = new CheckBox { Content = "Keep on top", IsChecked = Topmost, Margin = new Thickness(0, 0, 12, 4) };
+            onTop.Click += (s, e) => Topmost = onTop.IsChecked == true;
+            var bottom = new DockPanel();
+            DockPanel.SetDock(onTop, Dock.Right);
+            bottom.Children.Add(onTop);
+            bottom.Children.Add(_status);
+
+            var root = new DockPanel();
+            DockPanel.SetDock(bottom, Dock.Bottom);
+            root.Children.Add(bottom);
+            if (modules.Length == 1) root.Children.Add((UIElement)modules[0].CreateView(this));
+            else
+            {
+                var tabs = new TabControl();
+                foreach (IStruoModule m in modules) tabs.Items.Add(new TabItem { Header = m.Title, Content = m.CreateView(this) });
+                root.Children.Add(tabs);
+            }
+            Content = root;
+            Closing += (s, e) =>
+            {
+                Rect r = WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;
+                if (r.IsEmpty) return;
+                try { _store.Save("window", new WindowPlace { Left = r.Left, Top = r.Top, Width = r.Width, Height = r.Height, OnTop = Topmost }); }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { }
+            };
+        }
+
+        public T LoadSettings<T>(string id) where T : class, new() => _store.Load<T>(id);
+        public void SaveSettings<T>(string id, T settings) where T : class => _store.Save(id, settings);
+        public void Status(string text) { _status.Text = text; _status.ToolTip = text; }
+    }
+}

@@ -1,0 +1,9 @@
+<Project>
+  <!-- Stops MSBuild from picking up Roda's own Directory.Build.props when this repository sits in Roda's Spokes folder. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>disable</Nullable>
+    <NoWarn>$(NoWarn);WPF0001</NoWarn>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+</Project>

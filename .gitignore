@@ -16,3 +16,6 @@ dispatcher/statusline-log.txt
 *.user
 *.log
 TestResults/
+
+# The Pictures panel's local build
+publish/
