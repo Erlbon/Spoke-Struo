@@ -36,8 +36,14 @@ Windows PowerShell 5.1, a per-user scheduled task (no administrator rights), Win
 | `statusline-dump.ps1` | A Claude Code status-line script: writes the JSON it receives, with the plan limits, to a file |
 | `adapters/claude-code.ps1` | The Claude Code adapter's functions: command line, answer, quota |
 | `adapters/claude-statusline.ps1` | The status-line script that feeds the quota file |
-| `enqueue-claude.ps1`, `allow-job.ps1` | Queue a Claude Code prompt job; allow it to start (it never starts without Allow) |
-| `tests/adapter-tests.ps1` | 41 checks of the adapter and the Allow gate, no quota spent |
+| `enqueue-claude.ps1`, `allow-job.ps1`, `cancel-job.ps1` | Queue a Claude Code prompt job; allow it to start (it never starts without Allow); cancel a job that has not started |
+| `common.ps1` | The data folder and the job file functions the scripts share |
+| `tests/adapter-tests.ps1` | 45 checks of the adapter, the Allow gate and Cancel, no quota spent |
+
+**Where the queue lives (since 12 Dec 2026):** `%USERPROFILE%\.spoke-struo\dispatcher\` (`STRUO_HOME` replaces
+`%USERPROFILE%\.spoke-struo`) with `queue\`, `running\`, `done\`, `logs\`, `heartbeat.txt`, `dispatcher.log` and `dispatcher.lock`. It is no
+longer next to the scripts, so Roda's Code room (its Jobs list: Allow, Cancel) and the dispatcher find the same folder wherever the
+scripts are. Allow sets `allowedAt` in the job's file; Cancel moves a queued job to `done\` with state `cancelled`.
 | `tests/` (the others) | Scripts for what was measured on 11 and 12 Dec 2026 (a job outliving its tick, parentage, the closed-app proof) |
 
 What was measured with it is in Roda's `docs/code-room-dispatcher-handover.md`.
