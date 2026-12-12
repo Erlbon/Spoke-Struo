@@ -12,7 +12,8 @@ param(
     [int]$ProcessExited
 )
 $ErrorActionPreference = 'Stop'
-$root = $PSScriptRoot
+. (Join-Path $PSScriptRoot 'common.ps1')
+$root = Get-DispatcherDataRoot
 $queue = Join-Path $root 'queue'
 New-Item -ItemType Directory -Force -Path $queue | Out-Null
 $cond = $null
