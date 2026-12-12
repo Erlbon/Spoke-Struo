@@ -5,8 +5,10 @@ background. *Struo* is Latin for "I build, I arrange". Like every Roda Spoke, it
 own: Apache 2.0.
 
 **State (12 Dec 2026): just started.** What is here is the test dispatcher, a set of PowerShell scripts, moved over from
-Roda's `docs/code-room-dispatcher-prototype`. The real dispatcher, the Claude Code adapter, the queue panel and the
-quota strip are not built yet. The design and what is decided is in [docs/DESIGN.md](docs/DESIGN.md).
+Roda's `docs/code-room-dispatcher-prototype`, and the **Claude Code adapter** (start a prompt job, read its answer, read
+the quota from a status-line feed; [docs/ADAPTER-CLAUDE-CODE.md](docs/ADAPTER-CLAUDE-CODE.md)), tested with a stand-in
+program, not yet with a real prompt. The real dispatcher, the queue panel in Roda and the quota strip are not built yet.
+The design and what is decided is in [docs/DESIGN.md](docs/DESIGN.md).
 
 ## What it is for
 
@@ -32,7 +34,11 @@ Windows PowerShell 5.1, a per-user scheduled task (no administrator rights), Win
 | `enqueue.ps1` | Adds a job: `-After <time>`, `-FileExists <path>`, `-ProcessExited <pid>`, or none |
 | `uninstall.ps1` | Removes the task |
 | `statusline-dump.ps1` | A Claude Code status-line script: writes the JSON it receives, with the plan limits, to a file |
-| `tests/` | Scripts for what was measured on 11 and 12 Dec 2026 (a job outliving its tick, parentage, the closed-app proof) |
+| `adapters/claude-code.ps1` | The Claude Code adapter's functions: command line, answer, quota |
+| `adapters/claude-statusline.ps1` | The status-line script that feeds the quota file |
+| `enqueue-claude.ps1`, `allow-job.ps1` | Queue a Claude Code prompt job; allow it to start (it never starts without Allow) |
+| `tests/adapter-tests.ps1` | 41 checks of the adapter and the Allow gate, no quota spent |
+| `tests/` (the others) | Scripts for what was measured on 11 and 12 Dec 2026 (a job outliving its tick, parentage, the closed-app proof) |
 
 What was measured with it is in Roda's `docs/code-room-dispatcher-handover.md`.
 
