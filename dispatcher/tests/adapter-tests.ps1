@@ -5,6 +5,7 @@ $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
 $src = Split-Path -Parent $here
 . (Join-Path $src 'adapters\claude-code.ps1')
+. (Join-Path $src 'quota-limit.ps1')
 
 $script:fail = 0
 $script:count = 0
@@ -107,7 +108,7 @@ try {
     # $scripts = a copy of the scripts; $root = the data folder they use (the dispatcher folder under STRUO_HOME).
     $scripts = Join-Path $tmp 'scripts'
     New-Item -ItemType Directory -Force -Path $scripts, (Join-Path $scripts 'adapters') | Out-Null
-    foreach ($f in 'common.ps1', 'dispatcher.ps1', 'runjob.ps1', 'enqueue-claude.ps1', 'allow-job.ps1', 'cancel-job.ps1') { Copy-Item -LiteralPath (Join-Path $src $f) -Destination $scripts }
+    foreach ($f in 'common.ps1', 'quota-limit.ps1', 'dispatcher.ps1', 'runjob.ps1', 'enqueue-claude.ps1', 'allow-job.ps1', 'cancel-job.ps1') { Copy-Item -LiteralPath (Join-Path $src $f) -Destination $scripts }
     Copy-Item -LiteralPath (Join-Path $src 'adapters\claude-code.ps1') -Destination (Join-Path $scripts 'adapters')
     $env:STRUO_HOME = Join-Path $tmp 'home'
     $root = Join-Path $env:STRUO_HOME 'dispatcher'
@@ -180,6 +181,105 @@ $out.Flush()
     $refused = $false
     try { & $psExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $scripts 'cancel-job.ps1') -Id $id3 2>$null | Out-Null; $refused = ($LASTEXITCODE -ne 0) } catch { $refused = $true }
     Check $refused 'cancel-job refuses a job that is not in the queue'
+
+    # ---------------------------------------------------------------- quota limits (card 2752B)
+    # A quota file as the status line writes it: percents, how old it is, and when each window resets.
+    function Write-QuotaFile([double]$five, [double]$week, [int]$ageSeconds, [int]$fiveResetInMinutes = 120) {
+        $dir = Join-Path $env:STRUO_HOME 'quota'
+        New-Item -ItemType Directory -Force -Path $dir | Out-Null
+        $n = [datetimeoffset]::Now
+        $q = [ordered]@{ schema = 1; source = 'claude-code-cli'; label = 'Claude Code CLI'; plan = 'max'
+            writtenAt = $n.AddSeconds(-$ageSeconds).ToString('o')
+            fiveHour = [ordered]@{ usedPercent = $five; resetsAt = $n.AddMinutes($fiveResetInMinutes).ToString('o') }
+            sevenDay = [ordered]@{ usedPercent = $week; resetsAt = $n.AddDays(3).ToString('o') } }
+        [IO.File]::WriteAllText((Join-Path $dir 'claude-code-cli.json'), ($q | ConvertTo-Json -Depth 5), $utf8)
+    }
+    function Get-Q { return (Get-ClaudeQuota) }
+    $lim80 = [pscustomobject]@{ source = 'claude-code-cli'; fiveHourMaxPercent = 80 }
+
+    # Test-QuotaLimit by itself
+    Remove-Item -LiteralPath (Join-Path $env:STRUO_HOME 'quota') -Recurse -Force -ErrorAction SilentlyContinue
+    $t = Test-QuotaLimit -Limit $lim80 -Quota (Get-Q)
+    Check (-not $t.ok -and $t.hold.reason -eq 'unknown') 'limit: no quota file = unknown = held'
+    Write-QuotaFile 40 10 60
+    $t = Test-QuotaLimit -Limit $lim80 -Quota (Get-Q)
+    Check ($t.ok -and $null -eq $t.hold) 'limit: 40% is under 80%: may start'
+    Write-QuotaFile 80 10 60
+    Check ((Test-QuotaLimit -Limit $lim80 -Quota (Get-Q)).ok) 'limit: exactly 80% is not above 80%: may start'
+    Write-QuotaFile 81 10 60
+    $t = Test-QuotaLimit -Limit $lim80 -Quota (Get-Q)
+    Check (-not $t.ok -and $t.hold.reason -eq 'over' -and $t.hold.window -eq 'fiveHour' -and $t.hold.used -eq 81 -and $t.hold.max -eq 80) 'limit: 81% is above 80%: held, with the numbers'
+    Write-QuotaFile 10 95 60
+    $t = Test-QuotaLimit -Limit ([pscustomobject]@{ weekMaxPercent = 90 }) -Quota (Get-Q)
+    Check (-not $t.ok -and $t.hold.window -eq 'week' -and $t.hold.used -eq 95) 'limit: the weekly limit is checked on its own'
+    Check ((Test-QuotaLimit -Limit ([pscustomobject]@{ fiveHourMaxPercent = 80; weekMaxPercent = 99 }) -Quota (Get-Q)).ok) 'limit: both limits met: may start'
+    Write-QuotaFile 10 10 4000
+    $t = Test-QuotaLimit -Limit $lim80 -Quota (Get-Q)
+    Check (-not $t.ok -and $t.hold.reason -eq 'stale') 'limit: a reading older than an hour is stale = held, whatever it says'
+    Write-QuotaFile 10 10 60 -fiveResetInMinutes -5
+    $t = Test-QuotaLimit -Limit $lim80 -Quota (Get-Q)
+    Check (-not $t.ok -and $t.hold.reason -eq 'unknown') 'limit: a window that has reset since the file was written has no number = held'
+
+    # wait for the reset: the time is taken from a fresh reading, kept, then the job starts when it comes
+    $wl = [pscustomobject]@{ waitForFiveHourReset = $true }
+    Write-QuotaFile 90 10 60 -fiveResetInMinutes 45
+    $t = Test-QuotaLimit -Limit $wl -Quota (Get-Q)
+    Check (-not $t.ok -and $t.hold.reason -eq 'reset' -and $t.resetAt) 'wait for reset: held until the window resets, and the time is kept'
+    $kept = $t.resetAt
+    $t = Test-QuotaLimit -Limit $wl -Quota (Get-Q) -ResetAt $kept
+    Check (-not $t.ok -and $t.hold.reason -eq 'reset') 'wait for reset: still held before the kept time'
+    $past = [datetimeoffset]::Now.AddMinutes(-1).ToString('o')
+    Remove-Item -LiteralPath (Join-Path $env:STRUO_HOME 'quota') -Recurse -Force
+    $t = Test-QuotaLimit -Limit $wl -Quota (Get-Q) -ResetAt $past
+    Check ($t.ok) 'wait for reset: after the kept time the job may start, with no quota reading needed'
+    $t = Test-QuotaLimit -Limit $wl -Quota (Get-Q)
+    Check (-not $t.ok -and $t.hold.reason -eq 'unknown' -and -not $t.resetAt) 'wait for reset: no reading and no kept time = held, no time invented'
+
+    # The dispatcher: a limited script job is held with the reason in its file, then starts when the limit is met
+    $idL = '20261212-120000-limited'
+    $lj = [ordered]@{ id = $idL; agent = 'script'; createdAt = 'x'; condition = $null; quotaLimit = [ordered]@{ source = 'claude-code-cli'; fiveHourMaxPercent = 80 }
+        action = [ordered]@{ command = 'powershell.exe'; args = @('-NoProfile', '-Command', 'exit 0'); workdir = $null } }
+    $lpath = Join-Path $root ('queue\' + $idL + '.json')
+    [IO.File]::WriteAllText($lpath, ($lj | ConvertTo-Json -Depth 6), $utf8)
+    Run-Tick
+    $h = [IO.File]::ReadAllText($lpath) | ConvertFrom-Json
+    Check ((Test-Path -LiteralPath $lpath) -and $h.quotaHold.reason -eq 'unknown') 'dispatcher: a limited job with no quota reading is held, and says so in its file'
+    $hb = Get-Content -LiteralPath (Join-Path $root 'heartbeat.txt')
+    Check ($hb[2] -like 'quota: unknown*') 'dispatcher: the heartbeat says the quota is unknown'
+    Write-QuotaFile 95 10 30
+    Run-Tick
+    $h = [IO.File]::ReadAllText($lpath) | ConvertFrom-Json
+    Check ($h.quotaHold.reason -eq 'over' -and $h.quotaHold.used -eq 95 -and $h.quotaHold.max -eq 80) 'dispatcher: at 95% the job is held as over the limit'
+    $hb = Get-Content -LiteralPath (Join-Path $root 'heartbeat.txt')
+    Check ($hb[2] -like 'quota: 5h 95%, week 10%*') 'dispatcher: the heartbeat carries the quota numbers'
+    Write-QuotaFile 40 10 30
+    Run-Tick
+    Check (Wait-Done $idL) 'dispatcher: at 40% the limited job starts and ends'
+    $dd = [IO.File]::ReadAllText((Join-Path $root ('done\' + $idL + '.json'))) | ConvertFrom-Json
+    Check ($dd.state -eq 'done' -and -not $dd.quotaHold) 'dispatcher: the finished job carries no hold'
+
+    # A job without a limit is not touched by the quota at all
+    Remove-Item -LiteralPath (Join-Path $env:STRUO_HOME 'quota') -Recurse -Force -ErrorAction SilentlyContinue
+    $idN = '20261212-120100-nolimit'
+    $nj = [ordered]@{ id = $idN; agent = 'script'; createdAt = 'x'; condition = $null; action = [ordered]@{ command = 'powershell.exe'; args = @('-NoProfile', '-Command', 'exit 0'); workdir = $null } }
+    [IO.File]::WriteAllText((Join-Path $root ('queue\' + $idN + '.json')), ($nj | ConvertTo-Json -Depth 6), $utf8)
+    Run-Tick
+    Check (Wait-Done $idN) 'dispatcher: a job without a limit starts even with no quota reading'
+
+    # enqueue-claude.ps1 writes the limit into the job
+    Copy-Item -LiteralPath (Join-Path $src 'enqueue-claude.ps1') -Destination $scripts -Force
+    $idE = & $psExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $scripts 'enqueue-claude.ps1') -Name lim -Prompt 'hi' -MaxFiveHourPercent 70 -MaxWeekPercent 90
+    $ej = [IO.File]::ReadAllText((Join-Path $root ('queue\' + $idE + '.json'))) | ConvertFrom-Json
+    Check ($ej.quotaLimit.fiveHourMaxPercent -eq 70 -and $ej.quotaLimit.weekMaxPercent -eq 90 -and $ej.quotaLimit.source -eq 'claude-code-cli') 'enqueue-claude: the limits are written into the job'
+    $idW = & $psExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $scripts 'enqueue-claude.ps1') -Name wait -Prompt 'hi' -WaitForFiveHourReset
+    $wj = [IO.File]::ReadAllText((Join-Path $root ('queue\' + $idW + '.json'))) | ConvertFrom-Json
+    Check ($wj.quotaLimit.waitForFiveHourReset -eq $true -and -not $wj.quotaLimit.PSObject.Properties['fiveHourMaxPercent']) 'enqueue-claude: -WaitForFiveHourReset is written into the job'
+    $idP = & $psExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $scripts 'enqueue-claude.ps1') -Name plain -Prompt 'hi'
+    $pj = [IO.File]::ReadAllText((Join-Path $root ('queue\' + $idP + '.json'))) | ConvertFrom-Json
+    Check (-not $pj.PSObject.Properties['quotaLimit']) 'enqueue-claude: no limit given = no quotaLimit in the job'
+    $bothFailed = $false
+    try { & $psExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $scripts 'enqueue-claude.ps1') -Name bad -Prompt 'hi' -WaitForFiveHourReset -MaxFiveHourPercent 50 2>$null | Out-Null; $bothFailed = ($LASTEXITCODE -ne 0) } catch { $bothFailed = $true }
+    Check $bothFailed 'enqueue-claude: the reset wait and a 5-hour percent cannot be combined'
 } finally {
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
 }
