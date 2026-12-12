@@ -7,7 +7,7 @@ own: Apache 2.0.
 **State (12 Dec 2026): just started.** What is here is the test dispatcher, a set of PowerShell scripts, moved over from
 Roda's `docs/code-room-dispatcher-prototype`, and the **Claude Code adapter** (start a prompt job, read its answer, read
 the quota from a status-line feed; [docs/ADAPTER-CLAUDE-CODE.md](docs/ADAPTER-CLAUDE-CODE.md)), tested with a stand-in
-program, not yet with a real prompt. The real dispatcher, the queue panel in Roda and the quota strip are not built yet.
+program and once with a real prompt (12 Dec 2026). The real dispatcher, the queue panel in Roda and the quota strip are not built yet.
 The design and what is decided is in [docs/DESIGN.md](docs/DESIGN.md).
 
 ## What it is for
