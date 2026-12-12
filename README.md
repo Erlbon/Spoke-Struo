@@ -36,9 +36,10 @@ Windows PowerShell 5.1, a per-user scheduled task (no administrator rights), Win
 | `statusline-dump.ps1` | A Claude Code status-line script: writes the JSON it receives, with the plan limits, to a file |
 | `adapters/claude-code.ps1` | The Claude Code adapter's functions: command line, answer, quota |
 | `adapters/claude-statusline.ps1` | The status-line script that feeds the quota file |
-| `enqueue-claude.ps1`, `allow-job.ps1`, `cancel-job.ps1` | Queue a Claude Code prompt job; allow it to start (it never starts without Allow); cancel a job that has not started |
+| `enqueue-claude.ps1`, `allow-job.ps1`, `cancel-job.ps1` | Queue a Claude Code prompt job (`-MaxFiveHourPercent`, `-MaxWeekPercent`, `-WaitForFiveHourReset` set a quota limit); allow it to start (it never starts without Allow); cancel a job that has not started |
 | `common.ps1` | The data folder and the job file functions the scripts share |
-| `tests/adapter-tests.ps1` | 45 checks of the adapter, the Allow gate and Cancel, no quota spent |
+| `quota-limit.ps1` | A job's quota limit: held until the 5-hour or weekly limit is met on a fresh reading, or the 5-hour window has reset |
+| `tests/adapter-tests.ps1` | 68 checks of the adapter, the Allow gate, Cancel and the quota limits, no quota spent |
 
 **Where the queue lives (since 12 Dec 2026):** `%USERPROFILE%\.spoke-struo\dispatcher\` (`STRUO_HOME` replaces
 `%USERPROFILE%\.spoke-struo`) with `queue\`, `running\`, `done\`, `logs\`, `heartbeat.txt`, `dispatcher.log` and `dispatcher.lock`. It is no
