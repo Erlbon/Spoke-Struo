@@ -43,5 +43,6 @@ Windows PowerShell 5.1, Claude Code 2.1.303.
 - Built 12 Dec 2026: the data folder moved to `%USERPROFILE%\.spoke-struo\dispatcher` and `cancel-job.ps1` (for the queue panel, 2754B). The panel itself, in Roda's Code room, is Roda's.
 - Quota limits on jobs (2752B), which need the quota source above.
 - The quota strip in the Code room (2751A).
-- Not tested: the status line feeding the new quota file from a live terminal, a real job started from Task Scheduler, the closed-app proof, sleep and reboot, other agents, waking a running session when a
+- Tested 12 Dec 2026, 20:26 to 20:29: a real Claude Code job through Task Scheduler (queued, held for Allow, allowed, started by the tick, answer "ok"); see [ADAPTER-CLAUDE-CODE.md](ADAPTER-CLAUDE-CODE.md).
+- Not tested: the status line feeding the new quota file from a live terminal, the closed-app proof, sleep and reboot, other agents, waking a running session when a
   job ends.
