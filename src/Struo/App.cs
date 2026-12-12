@@ -72,9 +72,13 @@ namespace Struo
 
             var onTop = new CheckBox { Content = "Keep on top", IsChecked = Topmost, Margin = new Thickness(0, 0, 12, 4) };
             onTop.Click += (s, e) => Topmost = onTop.IsChecked == true;
+            var about = new Button { Content = "About", Margin = new Thickness(0, 0, 8, 4), Padding = new Thickness(10, 3, 10, 3) };
+            about.Click += (s, e) => AboutWindow.ShowFor(this, Status);
             var bottom = new DockPanel();
             DockPanel.SetDock(onTop, Dock.Right);
+            DockPanel.SetDock(about, Dock.Right);
             bottom.Children.Add(onTop);
+            bottom.Children.Add(about);
             bottom.Children.Add(_status);
 
             var root = new DockPanel();
@@ -88,6 +92,7 @@ namespace Struo
                 root.Children.Add(tabs);
             }
             Content = root;
+            SourceInitialized += (s, e) => WindowIcon.Follow(this);
             Closing += (s, e) =>
             {
                 Rect r = WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;
