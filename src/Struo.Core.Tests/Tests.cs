@@ -126,6 +126,17 @@ namespace Struo.Core.Tests
             Assert.Equal(@"C:\p\cat (3).png", PictureFiles.FreeName(@"C:\p", "cat.png", p => p.EndsWith("cat.png") || p.EndsWith("(2).png")));
 
         [Fact]
+        public void FeedbackOpensAPublicPageWithoutThePcsName()
+        {
+            string link = Feedback.Link();
+            Assert.StartsWith("https://github.com/Erlbon/Spoke-Struo/issues/new?body=", link);
+            string body = Uri.UnescapeDataString(link);
+            Assert.Contains($"Struo: {Feedback.Version}", body);
+            Assert.DoesNotContain(Environment.MachineName, body, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain(Environment.UserName, body, StringComparison.OrdinalIgnoreCase);
+        }
+
+        [Fact]
         public void PromptsAreOneLine()
         {
             string t = PictureFiles.AskToEdit(@"C:\a b.png", "bluer\r\nsky.", @"C:\in");

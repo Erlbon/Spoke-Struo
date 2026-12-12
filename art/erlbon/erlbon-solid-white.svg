@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="512" height="512">
+  <title>erlbon</title>
+  <!-- E and B joined at the top, the stroke between them clear of their other bars -->
+  <path fill="#FFFFFF" d="M25 6.7 L75 6.7 96.5 44 91 50 96.5 56 75 93.3 63.5 93.3 63.5 79.3 67 79.3 80 57 63.5 57 63.5 43 80 43 67 20.7 56.5 20.7 56.5 93.3 43.5 93.3 43.5 20.7 33 20.7 20 43 36.5 43 36.5 57 20 57 33 79.3 36.5 79.3 36.5 93.3 25 93.3 0 50 Z"/>
+</svg>
