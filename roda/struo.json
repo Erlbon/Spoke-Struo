@@ -1,0 +1,8 @@
+{
+  "id": "struo",
+  "name": "Struo",
+  "kind": "ai",
+  "windows": { "terminal": false, "programs": ["Struo.exe"], "appIds": [], "sites": [] },
+  "takes": "none",
+  "state": { "report": "none" }
+}

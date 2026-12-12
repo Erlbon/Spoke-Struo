@@ -49,6 +49,25 @@ scripts are. Allow sets `allowedAt` in the job's file; Cancel moves a queued job
 
 What was measured with it is in Roda's `docs/code-room-dispatcher-handover.md`.
 
+## The Pictures panel (`src/`)
+
+A window that shows a picture as soon as any AI, or a browser, saves one: in `Pictures\Struo` (the folder Struo asks the
+AI to save in) and in Downloads (new pictures only), plus any folder added under **Folders**. It holds no account or API
+key and sends nothing to an AI: **Copy request**, **Edit** and **Variation** copy a one-line request to paste into any
+AI, and a picture dragged onto a console types its path. **Use in project** copies the file into a chosen project folder.
+
+- Build: `dotnet publish src\Struo -c Release -o publish`, then run `publish\Struo.exe` (.NET 10 Desktop Runtime)
+- Test: `dotnet test src\Struo.Core.Tests`
+- Settings: `settings.json` in the same data folder as the dispatcher (`STRUO_HOME`, else `%USERPROFILE%\.spoke-struo`)
+- About and the icons follow Spoke-Sincere's template (its `docs/SPOKE-TEMPLATE.md`): a dark and a light icon that follow
+  Windows' settings, drawn by `art/make-icon.py` and `art/make-light-icon.py` (`python art/make-icon.py src/Struo/Struo.ico`,
+  then `python art/make-light-icon.py src/Struo/Struo.ico src/Struo/Struo-light.ico`)
+- Roda's AI room places its window once `roda\struo.json` is copied to Roda's `AiClients` folder (not tried yet)
+
+Struo is a shell of modules: Pictures is the first, and a later one (local models) implements `IStruoModule`
+(`src\Struo.Core\Module.cs`) and is added to the list in `src\Struo\App.cs`. It gets its own section of the
+settings file and the status line; with more than one module the window shows tabs.
+
 ## Not done yet
 
 See [docs/DESIGN.md](docs/DESIGN.md), section "Not built".
