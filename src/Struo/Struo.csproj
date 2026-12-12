@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <UseWPF>true</UseWPF>
+    <ApplicationIcon>Struo.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Struo.ico" LogicalName="Struo.ico" />
+    <EmbeddedResource Include="Struo-light.ico" LogicalName="Struo-light.ico" />
+  </ItemGroup>
+  <ItemGroup><ProjectReference Include="..\Struo.Pictures\Struo.Pictures.csproj" /></ItemGroup>
+</Project>
