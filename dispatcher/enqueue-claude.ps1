@@ -18,8 +18,9 @@ param(
     [int]$ProcessExited
 )
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'common.ps1')
 . (Join-Path $PSScriptRoot 'adapters\claude-code.ps1')
-$queue = Join-Path $PSScriptRoot 'queue'
+$queue = Join-Path (Get-DispatcherDataRoot) 'queue'
 New-Item -ItemType Directory -Force -Path $queue | Out-Null
 $cond = $null
 if ($PSBoundParameters.ContainsKey('After')) { $cond = @{ type = 'after'; at = $After.ToString('yyyy-MM-ddTHH:mm:ss') } }

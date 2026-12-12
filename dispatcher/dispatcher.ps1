@@ -2,14 +2,10 @@
 # Agent-neutral: a job is a condition plus a command line. Any AI agent is just a different command line.
 # ASCII only (Windows PowerShell 5.1 reads BOM-less files as ANSI).
 $ErrorActionPreference = 'Stop'
-$root = $PSScriptRoot
+$scripts = $PSScriptRoot
+. (Join-Path $scripts 'common.ps1')
+$root = Get-DispatcherDataRoot
 $maxRunning = 2
-
-# Job files are UTF-8 (a prompt may hold any letters); Windows PowerShell 5.1 would read them as ANSI by default.
-function Read-Job([string]$path) { return ([IO.File]::ReadAllText($path) | ConvertFrom-Json) }
-function Write-Job($job, [string]$path) {
-    [IO.File]::WriteAllText($path, ($job | ConvertTo-Json -Depth 6), (New-Object Text.UTF8Encoding($false)))
-}
 
 function Write-Log([string]$msg) {
     $line = '{0} {1}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $msg
@@ -71,7 +67,7 @@ try {
 
         $runPath = Join-Path $root ('running\' + $f.Name)
         Move-Item -LiteralPath $f.FullName -Destination $runPath -Force
-        $runner = Join-Path $root 'runjob.ps1'
+        $runner = Join-Path $scripts 'runjob.ps1'
         $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', ('"' + $runner + '"'), '-JobFile', ('"' + $runPath + '"'))
         $proc = Start-Process -FilePath 'powershell.exe' -ArgumentList $argList -WindowStyle Hidden -PassThru
         $job | Add-Member -NotePropertyName runnerPid -NotePropertyValue $proc.Id -Force

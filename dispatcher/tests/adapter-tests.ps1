@@ -104,13 +104,17 @@ try {
     }
 
     # ---------------------------------------------------------------- the dispatcher, with a stand-in for claude
-    $root = Join-Path $tmp 'dispatcher'
-    New-Item -ItemType Directory -Force -Path $root, (Join-Path $root 'adapters') | Out-Null
-    foreach ($f in 'dispatcher.ps1', 'runjob.ps1', 'enqueue-claude.ps1', 'allow-job.ps1') { Copy-Item -LiteralPath (Join-Path $src $f) -Destination $root }
-    Copy-Item -LiteralPath (Join-Path $src 'adapters\claude-code.ps1') -Destination (Join-Path $root 'adapters')
+    # $scripts = a copy of the scripts; $root = the data folder they use (the dispatcher folder under STRUO_HOME).
+    $scripts = Join-Path $tmp 'scripts'
+    New-Item -ItemType Directory -Force -Path $scripts, (Join-Path $scripts 'adapters') | Out-Null
+    foreach ($f in 'common.ps1', 'dispatcher.ps1', 'runjob.ps1', 'enqueue-claude.ps1', 'allow-job.ps1', 'cancel-job.ps1') { Copy-Item -LiteralPath (Join-Path $src $f) -Destination $scripts }
+    Copy-Item -LiteralPath (Join-Path $src 'adapters\claude-code.ps1') -Destination (Join-Path $scripts 'adapters')
+    $env:STRUO_HOME = Join-Path $tmp 'home'
+    $root = Join-Path $env:STRUO_HOME 'dispatcher'
+    New-Item -ItemType Directory -Force -Path $root | Out-Null
 
     # The stand-in: reads the prompt from standard input as UTF-8 and prints a result JSON that repeats it.
-    $fake = Join-Path $root 'fake-claude.ps1'
+    $fake = Join-Path $scripts 'fake-claude.ps1'
     $fakeText = @'
 $in = [Console]::OpenStandardInput()
 $ms = New-Object IO.MemoryStream
@@ -124,7 +128,7 @@ $out.Flush()
 '@
     [IO.File]::WriteAllText($fake, $fakeText, $utf8)
 
-    function Run-Tick { & $psExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'dispatcher.ps1') | Out-Null }
+    function Run-Tick { & $psExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $scripts 'dispatcher.ps1') | Out-Null }
     function Wait-Done([string]$id, [int]$seconds = 60) {
         $p = Join-Path $root ('done\' + $id + '.json')
         $end = (Get-Date).AddSeconds($seconds)
@@ -133,7 +137,7 @@ $out.Flush()
     }
 
     # enqueue-claude makes a job that waits for Allow; the tick must leave it alone.
-    $id1 = & $psExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'enqueue-claude.ps1') -Name gate -Prompt 'hello'
+    $id1 = & $psExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $scripts 'enqueue-claude.ps1') -Name gate -Prompt 'hello'
     $q1 = Join-Path $root ('queue\' + $id1 + '.json')
     $j1 = [IO.File]::ReadAllText($q1) | ConvertFrom-Json
     Check ($j1.agent -eq 'claude-code' -and $j1.needsAllow -eq $true -and -not $j1.allowedAt -and $j1.action.stdin -eq 'hello') 'enqueue-claude: a Claude Code job that needs Allow, prompt in stdin'
@@ -157,7 +161,7 @@ $out.Flush()
     [IO.File]::WriteAllText((Join-Path $root ('queue\' + $id3 + '.json')), ($cj | ConvertTo-Json -Depth 6), $utf8)
     Run-Tick
     Check (-not (Test-Path -LiteralPath (Join-Path $root ('done\' + $id3 + '.json')))) 'the Claude Code job does not start before Allow'
-    $out = & $psExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'allow-job.ps1') -Id $id3
+    $out = & $psExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $scripts 'allow-job.ps1') -Id $id3
     Check (($out -join ' ') -like '*allowed*') 'allow-job says it is allowed'
     Run-Tick
     Check (Wait-Done $id3) 'after Allow the Claude Code job starts and ends'
@@ -166,6 +170,16 @@ $out.Flush()
     $answer = [IO.File]::ReadAllText((Join-Path $root ('logs\' + $id3 + '.result.txt')), [Text.Encoding]::UTF8)
     Check ($answer -eq ('you said: ' + $prompt)) 'the prompt arrived intact (non-ASCII letters and quotes) and the answer was saved'
     Check (-not (Test-Path -LiteralPath (Join-Path $root ('logs\' + $id3 + '.in.txt')))) 'the prompt file is removed after the run'
+    Check (-not (Test-Path -LiteralPath (Join-Path $scripts 'queue'))) 'nothing is made next to the scripts: the data folder is under STRUO_HOME'
+
+    # Cancel: a queued job moves to done as cancelled and is never started; a started or unknown job is refused.
+    $out = & $psExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $scripts 'cancel-job.ps1') -Id $id1
+    Check (($out -join ' ') -like '*cancelled*' -and -not (Test-Path -LiteralPath $q1)) 'cancel-job takes the gated job out of the queue'
+    $cd = [IO.File]::ReadAllText((Join-Path $root ('done\' + $id1 + '.json'))) | ConvertFrom-Json
+    Check ($cd.state -eq 'cancelled' -and $cd.endedAt -and $cd.action.stdin -eq 'hello') 'the cancelled job is in done with state cancelled and its prompt kept'
+    $refused = $false
+    try { & $psExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $scripts 'cancel-job.ps1') -Id $id3 2>$null | Out-Null; $refused = ($LASTEXITCODE -ne 0) } catch { $refused = $true }
+    Check $refused 'cancel-job refuses a job that is not in the queue'
 } finally {
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
 }
