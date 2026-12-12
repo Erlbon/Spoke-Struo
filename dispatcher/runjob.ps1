@@ -3,8 +3,10 @@
 # A job of agent claude-code also gets its answer read from the output (adapters\claude-code.ps1).
 param([Parameter(Mandatory = $true)][string]$JobFile)
 $ErrorActionPreference = 'Stop'
-$root = $PSScriptRoot
-. (Join-Path $root 'adapters\claude-code.ps1')
+$scripts = $PSScriptRoot
+. (Join-Path $scripts 'common.ps1')
+. (Join-Path $scripts 'adapters\claude-code.ps1')
+$root = Get-DispatcherDataRoot
 $utf8 = New-Object Text.UTF8Encoding($false)
 
 # One argument as it must appear on a Windows command line (Start-Process joins an argument list without quoting it).
