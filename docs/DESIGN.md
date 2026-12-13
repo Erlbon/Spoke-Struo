@@ -21,7 +21,7 @@ Windows PowerShell 5.1, Claude Code 2.1.303.
 | 2986C | Roda's Jobs list has a "Start it" button (runs `install.ps1`, after a question) and, when it runs, a "Remove" button (`uninstall.ps1`). |
 | (13 Dec) | Gemini CLI is not used (Erlend: largely deprecated). The second tool is the Antigravity CLI, `agy`. |
 | 3004A | The Tool row of Roda's New job form is a drop-down (Claude Code CLI, Antigravity CLI (agy)); the Jobs list names the tool on each job; `enqueue-agy.ps1` queues one from the command line. |
-| 3005C | An agy job has a Mode (`auto`, `accept-edits`, `plan`) and an "approve everything" tick box (`--dangerously-skip-permissions`), off by default and marked dangerous. Erlend's note: an unattended mode without approve-everything is not unattended. Open: whether the box should be on by default. |
+| 3005C | An agy job has a Mode (`auto`, `accept-edits`, `plan`) and an "approve everything" tick box (`--dangerously-skip-permissions`), marked dangerous. Erlend's note: an unattended mode without approve-everything is not unattended; decided 13 Dec 2026: Roda's form ticks it by default (ticked, it replaces the mode). `enqueue-agy.ps1` keeps it a switch, off unless given. |
 | 3006A | agy's quota is read with `agy usage --json` while an agy job waits or runs (at most every 5 minutes), written as `quota\agy-gemini.json` and `quota\agy-claude.json`, shown in the strip, and usable in a job's quota limit. |
 | 3007A | Built against the real program: Erlend installed `agy` (1.5.30) and signed in; the shapes in `adapters/agy.ps1` were read from real runs. |
 
