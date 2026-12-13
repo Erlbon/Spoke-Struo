@@ -1,11 +1,13 @@
 # Runs ONE job from the running folder, waits for it, writes the result to the done folder.
 # A job with action.stdin gets that text on its standard input (the Claude Code adapter sends the prompt that way).
-# A job of agent claude-code also gets its answer read from the output (adapters\claude-code.ps1).
+# A job of agent claude-code or agy also gets its answer read from the output (adapters\claude-code.ps1, adapters\agy.ps1);
+# agy gets its prompt as one JSON line on standard input.
 param([Parameter(Mandatory = $true)][string]$JobFile)
 $ErrorActionPreference = 'Stop'
 $scripts = $PSScriptRoot
 . (Join-Path $scripts 'common.ps1')
 . (Join-Path $scripts 'adapters\claude-code.ps1')
+. (Join-Path $scripts 'adapters\agy.ps1')
 $root = Get-DispatcherDataRoot
 $utf8 = New-Object Text.UTF8Encoding($false)
 
@@ -28,9 +30,10 @@ $note = ''
 $result = $null
 try {
     $cmd = Get-Command $job.action.command -ErrorAction SilentlyContinue | Select-Object -First 1
-    if (-not $cmd) { throw ('command not found: ' + $job.action.command) }
+    $program = if ($cmd) { $cmd.Source } elseif ($job.agent -eq 'agy' -and $job.action.command -eq 'agy') { Get-AgyPath } else { $null }
+    if (-not $program) { throw ('command not found: ' + $job.action.command) }
     $sp = @{
-        FilePath               = $cmd.Source
+        FilePath               = $program
         WindowStyle            = 'Hidden'
         PassThru               = $true
         RedirectStandardOutput = $outFile
@@ -40,7 +43,8 @@ try {
     if ($a.Count -gt 0) { $sp.ArgumentList = (($a | ForEach-Object { ConvertTo-ArgString ([string]$_) }) -join ' ') }
     if ($job.action.workdir) { $sp.WorkingDirectory = $job.action.workdir }
     if ($job.action.stdin) {
-        [IO.File]::WriteAllText($inFile, [string]$job.action.stdin, $utf8)
+        $stdinText = if ($job.agent -eq 'agy') { ConvertTo-AgyInput ([string]$job.action.stdin) } else { [string]$job.action.stdin }
+        [IO.File]::WriteAllText($inFile, $stdinText, $utf8)
         $sp.RedirectStandardInput = $inFile
     }
     $p = Start-Process @sp
@@ -56,14 +60,15 @@ try {
     $state = if ($exit -eq 0 -and -not $timedOut) { 'done' } else { 'failed' }
     if ($timedOut) { $note = 'stopped after ' + $limit + ' minutes (its time limit)' }
 
-    if ($job.agent -eq 'claude-code' -and -not $timedOut) {
+    if (($job.agent -in 'claude-code', 'agy') -and -not $timedOut) {
         $text = ''
         if (Test-Path -LiteralPath $outFile) { $text = [IO.File]::ReadAllText($outFile, [Text.Encoding]::UTF8) }
-        $r = Read-ClaudeCodeResult -Text $text
+        $toolName = if ($job.agent -eq 'agy') { 'Antigravity CLI' } else { 'Claude Code' }
+        $r = if ($job.agent -eq 'agy') { Read-AgyResult -Text $text } else { Read-ClaudeCodeResult -Text $text }
         if ($r.ok) {
             [IO.File]::WriteAllText($resultFile, [string]$r.text, $utf8)
             $result = [ordered]@{ isError = $r.isError; sessionId = $r.sessionId; costUsd = $r.costUsd; numTurns = $r.numTurns; durationMs = $r.durationMs; subtype = $r.subtype; resultFile = ('logs\' + $job.id + '.result.txt') }
-            if ($r.isError) { $state = 'failed'; $note = 'Claude Code reported an error: ' + $r.subtype }
+            if ($r.isError) { $state = 'failed'; $note = $toolName + ' reported an error: ' + $r.subtype }
         } else {
             $note = 'no usable answer: ' + $r.note
             if ($state -eq 'done') { $state = 'failed' }

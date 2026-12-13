@@ -5,6 +5,7 @@ $ErrorActionPreference = 'Stop'
 $scripts = $PSScriptRoot
 . (Join-Path $scripts 'common.ps1')
 . (Join-Path $scripts 'adapters\claude-code.ps1')
+. (Join-Path $scripts 'adapters\agy.ps1')
 . (Join-Path $scripts 'quota-limit.ps1')
 $root = Get-DispatcherDataRoot
 $maxRunning = 2
@@ -56,6 +57,9 @@ try {
         New-Item -ItemType Directory -Force -Path (Join-Path $root $d) | Out-Null
     }
 
+    # agy's quota is asked for only while an agy job waits or runs, and at most every 5 minutes (card 3006A).
+    if ((Test-AgyJobPending $root) -and -not (Update-AgyQuota)) { Write-Log 'AGY-QUOTA could not be read (agy usage --json)' }
+
     # Heartbeat: proves the scheduler is calling us. The quota line is what the quota file says now (or why it says nothing).
     $quota = Get-ClaudeQuota
     $hb = @((Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), ('user: ' + $env:USERNAME), (Get-QuotaHeartbeatLine $quota))
@@ -93,7 +97,8 @@ try {
         # A job with a quota limit (card 2752B) starts only when the limit is met on a fresh reading; else it is held.
         if ($job.PSObject.Properties['quotaLimit'] -and $job.quotaLimit) {
             $keptReset = if ($job.PSObject.Properties['quotaResetAt']) { $job.quotaResetAt } else { $null }
-            $t = Test-QuotaLimit -Limit $job.quotaLimit -Quota $quota -ResetAt $keptReset
+            $jobQuota = if ($job.quotaLimit.source -in $null, 'claude-code-cli') { $quota } else { Get-ClaudeQuota -Path (Get-QuotaFilePath $job.quotaLimit.source) }
+            $t = Test-QuotaLimit -Limit $job.quotaLimit -Quota $jobQuota -ResetAt $keptReset
             if (-not $t.ok) {
                 $hold = $null
                 if ($t.hold) { $hold = [ordered]@{ reason = $t.hold.reason; window = $t.hold.window; used = $t.hold.used; max = $t.hold.max; resetsAt = $t.hold.resetsAt } }

@@ -21,8 +21,49 @@ function Write-Job($job, [string]$path) {
 # (the Code room's form writes 0 when its box is empty); without one, a Claude Code prompt gets 120 and a script gets none.
 function Get-JobTimeLimitMinutes($job) {
     if ($job.PSObject.Properties['timeLimitMinutes'] -and $null -ne $job.timeLimitMinutes) { return [double]$job.timeLimitMinutes }
-    if ($job.agent -eq 'claude-code') { return 120 }
+    if ($job.agent -in 'claude-code', 'agy') { return 120 }
     return 0
+}
+
+# What the enqueue scripts share. $null means "not given" ($Bound is the script's $PSBoundParameters).
+function Get-Bound($Bound, [string]$Name) { if ($Bound.ContainsKey($Name)) { return $Bound[$Name] } return $null }
+
+# The condition a job waits for ($null = due at the next tick); at most one of the three is given.
+function New-JobCondition($After, [string]$FileExists, $ProcessExited) {
+    if ($null -ne $After) { return @{ type = 'after'; at = ([datetime]$After).ToString('yyyy-MM-ddTHH:mm:ss') } }
+    if ($FileExists) { return @{ type = 'fileExists'; path = $FileExists } }
+    if ($null -ne $ProcessExited) { return @{ type = 'processExited'; pid = $ProcessExited } }
+    return $null
+}
+
+# A quota limit (card 2752B) on the quota file of $Source; $null when no limit is given.
+function New-QuotaLimit([string]$Source, $MaxFiveHourPercent, $MaxWeekPercent, [bool]$WaitForFiveHourReset) {
+    if ($null -eq $MaxFiveHourPercent -and $null -eq $MaxWeekPercent -and -not $WaitForFiveHourReset) { return $null }
+    $limit = [ordered]@{ source = $Source }
+    if ($null -ne $MaxFiveHourPercent) { $limit.fiveHourMaxPercent = $MaxFiveHourPercent }
+    if ($null -ne $MaxWeekPercent) { $limit.weekMaxPercent = $MaxWeekPercent }
+    if ($WaitForFiveHourReset) { $limit.waitForFiveHourReset = $true }
+    return $limit
+}
+
+# Puts one agent prompt job in the queue. It waits for Allow (card 2754B): a real prompt costs quota. Returns the job's id.
+function Add-PromptJob([string]$Name, [string]$Agent, $Action, $Condition, $QuotaLimit, $TimeLimitMinutes) {
+    $queue = Join-Path (Get-DispatcherDataRoot) 'queue'
+    New-Item -ItemType Directory -Force -Path $queue | Out-Null
+    $id = '{0}-{1}' -f (Get-Date -Format 'yyyyMMdd-HHmmss'), $Name
+    $job = [ordered]@{
+        id         = $id
+        agent      = $Agent
+        createdAt  = (Get-Date -Format 'yyyy-MM-dd HH:mm:ss')
+        needsAllow = $true
+        allowedAt  = $null
+        condition  = $Condition
+        action     = $Action
+    }
+    if ($QuotaLimit) { $job.quotaLimit = $QuotaLimit }
+    if ($null -ne $TimeLimitMinutes) { $job.timeLimitMinutes = $TimeLimitMinutes }
+    Write-Job $job (Join-Path $queue ($id + '.json'))
+    return $id
 }
 
 # Card 2983A: finished jobs, their logs and answers, and the log file's lines are kept this long.
