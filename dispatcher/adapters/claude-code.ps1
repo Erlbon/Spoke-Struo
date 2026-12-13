@@ -12,8 +12,12 @@ function Get-StruoHome {
     return (Join-Path $env:USERPROFILE '.spoke-struo')
 }
 
+function Get-QuotaFilePath([string]$Source) {
+    return (Join-Path (Join-Path (Get-StruoHome) 'quota') ($Source + '.json'))
+}
+
 function Get-ClaudeQuotaPath {
-    return (Join-Path (Join-Path (Get-StruoHome) 'quota') 'claude-code-cli.json')
+    return (Get-QuotaFilePath 'claude-code-cli')
 }
 
 # ---------------------------------------------------------------- 1. starting it
