@@ -14,6 +14,11 @@ Windows PowerShell 5.1, Claude Code 2.1.303.
 | 2753A | Claude Code gets the first adapter. Other agents run as plain commands until they are installed and an adapter is asked for. |
 | 2754B | A real agent prompt job waits in the queue until Erlend presses Allow in the Code room. Scripts (a build check, a VM test) start on their own. |
 | 2755A | The scheduled task runs only while the user is logged on: no stored password, nothing runs at the sign-in screen. |
+| 2982B | Each job carries its own time limit (Roda's New job form: "Stop after", default 120 minutes; empty = never). A Claude Code job with none is stopped after 120 minutes, a script job is never stopped. |
+| 2983A | The dispatcher deletes finished jobs, their answers and logs after 30 days, and cuts `dispatcher.log` to its last 30 days. |
+| 2984C | A lost or failed job gets a "Run again" button in Roda's Jobs list; an agent prompt waits for Allow again. |
+| 2985A | The task is named "Spoke-Struo dispatcher" (was AgentDispatcherTest); `install.ps1` replaces the old one. |
+| 2986C | Roda's Jobs list has a "Start it" button (runs `install.ps1`, after a question) and, when it runs, a "Remove" button (`uninstall.ps1`). |
 
 ## Rules that follow
 
@@ -37,7 +42,7 @@ Windows PowerShell 5.1, Claude Code 2.1.303.
 
 ## Not built
 
-- The dispatcher proper (the test version is `dispatcher/`).
+- A dispatcher that is a program (not PowerShell every minute): Erlend chose on 13 Dec 2026 to keep the PowerShell scripts and finish them (cards 2982B, 2983A, 2985A below). Built 13 Dec 2026: a per-job time limit, deletion of finished jobs and logs after 30 days, an unreadable job file is moved to `done\` as failed instead of stopping the queue, the task is named `Spoke-Struo dispatcher`. Rerun and Start/Remove buttons (2984C, 2986C) are Roda's.
 - Built 12 Dec 2026, run once with a real prompt (a Haiku "ok", see the adapter note): the Claude Code adapter (2753A), including the status-line file the
   quota strip reads, and the Allow gate in the dispatcher (the start of 2754B). See [ADAPTER-CLAUDE-CODE.md](ADAPTER-CLAUDE-CODE.md).
 - Built 12 Dec 2026: the data folder moved to `%USERPROFILE%\.spoke-struo\dispatcher` and `cancel-job.ps1` (for the queue panel, 2754B). The panel itself, in Roda's Code room, is Roda's.

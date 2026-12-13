@@ -9,7 +9,8 @@ param(
     [string]$Agent = 'script',
     [datetime]$After,
     [string]$FileExists,
-    [int]$ProcessExited
+    [int]$ProcessExited,
+    [ValidateRange(0, 100000)][int]$TimeLimitMinutes
 )
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'common.ps1')
@@ -28,6 +29,7 @@ $job = [ordered]@{
     condition = $cond
     action    = [ordered]@{ command = $Command; args = @($JobArgs); workdir = $WorkDir }
 }
+if ($PSBoundParameters.ContainsKey('TimeLimitMinutes')) { $job.timeLimitMinutes = $TimeLimitMinutes }   # card 2982B; a script has none unless given
 $path = Join-Path $queue ($id + '.json')
 $job | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $path -Encoding ASCII
 Write-Output $path

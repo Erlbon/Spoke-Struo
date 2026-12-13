@@ -32,7 +32,6 @@ try {
     $sp = @{
         FilePath               = $cmd.Source
         WindowStyle            = 'Hidden'
-        Wait                   = $true
         PassThru               = $true
         RedirectStandardOutput = $outFile
         RedirectStandardError  = $errFile
@@ -45,10 +44,19 @@ try {
         $sp.RedirectStandardInput = $inFile
     }
     $p = Start-Process @sp
+    $null = $p.Handle   # without this the exit code of a process that was not waited for with -Wait reads as empty
+    $limit = Get-JobTimeLimitMinutes $job
+    $timedOut = $false
+    if ($limit -gt 0 -and -not $p.WaitForExit($limit * 60000)) {
+        & taskkill.exe /PID $p.Id /T /F | Out-Null   # the program and everything it started
+        $timedOut = $true
+    }
+    $p.WaitForExit()
     $exit = $p.ExitCode
-    $state = if ($exit -eq 0) { 'done' } else { 'failed' }
+    $state = if ($exit -eq 0 -and -not $timedOut) { 'done' } else { 'failed' }
+    if ($timedOut) { $note = 'stopped after ' + $limit + ' minutes (its time limit)' }
 
-    if ($job.agent -eq 'claude-code') {
+    if ($job.agent -eq 'claude-code' -and -not $timedOut) {
         $text = ''
         if (Test-Path -LiteralPath $outFile) { $text = [IO.File]::ReadAllText($outFile, [Text.Encoding]::UTF8) }
         $r = Read-ClaudeCodeResult -Text $text

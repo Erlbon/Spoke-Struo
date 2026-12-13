@@ -280,6 +280,65 @@ $out.Flush()
     $bothFailed = $false
     try { & $psExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $scripts 'enqueue-claude.ps1') -Name bad -Prompt 'hi' -WaitForFiveHourReset -MaxFiveHourPercent 50 2>$null | Out-Null; $bothFailed = ($LASTEXITCODE -ne 0) } catch { $bothFailed = $true }
     Check $bothFailed 'enqueue-claude: the reset wait and a 5-hour percent cannot be combined'
+
+    # ---------------------------------------------------------------- finishing the dispatcher (13 Dec 2026, cards 2982B, 2983A)
+    . (Join-Path $src 'common.ps1')
+    function New-ScriptJob([string]$id, [string]$cmdLine, $limit) {
+        $j = [ordered]@{ id = $id; agent = 'script'; createdAt = 'x'; condition = $null; action = [ordered]@{ command = 'powershell.exe'; args = @('-NoProfile', '-Command', $cmdLine); workdir = $null } }
+        if ($null -ne $limit) { $j.timeLimitMinutes = $limit }
+        [IO.File]::WriteAllText((Join-Path $root ('queue\' + $id + '.json')), ($j | ConvertTo-Json -Depth 6), $utf8)
+    }
+
+    # An unreadable job file is moved aside and the good job behind it still starts.
+    $bad = Join-Path $root 'queue\20260102-000000-a-broken.json'
+    [IO.File]::WriteAllText($bad, '{ this is not json', $utf8)
+    (Get-Item -LiteralPath $bad).LastWriteTime = (Get-Date).AddMinutes(-5)
+    $fresh = Join-Path $root 'queue\20260102-000001-fresh-broken.json'
+    [IO.File]::WriteAllText($fresh, '{ half writ', $utf8)
+    $idG = '20260102-000002-good'
+    New-ScriptJob $idG 'exit 0' $null
+    Run-Tick
+    Check (Wait-Done $idG) 'unreadable file: the good job behind it starts'
+    $bj = [IO.File]::ReadAllText((Join-Path $root 'done\20260102-000000-a-broken.json')) | ConvertFrom-Json
+    Check ($bj.state -eq 'failed' -and $bj.note -eq 'unreadable job file' -and -not (Test-Path -LiteralPath $bad)) 'unreadable file: moved to done as failed, out of the queue'
+    Check (Test-Path -LiteralPath (Join-Path $root 'done\20260102-000000-a-broken.unreadable.txt')) 'unreadable file: its text is kept'
+    Check ((Test-Path -LiteralPath $fresh) -and -not (Test-Path -LiteralPath (Join-Path $root 'done\20260102-000001-fresh-broken.json'))) 'unreadable file: one written a moment ago is left alone (it may be mid-write)'
+    Remove-Item -LiteralPath $fresh -Force
+
+    # The time limit: a job that runs too long is stopped and marked failed; a job within its limit is not touched.
+    $idT = '20260102-000003-toolong'
+    New-ScriptJob $idT 'Start-Sleep -Seconds 60' 0.05
+    Run-Tick
+    Check (Wait-Done $idT 30) 'time limit: a job over its limit ends within seconds, not after its full run'
+    $tj = [IO.File]::ReadAllText((Join-Path $root ('done\' + $idT + '.json'))) | ConvertFrom-Json
+    Check ($tj.state -eq 'failed' -and $tj.note -like 'stopped after*') 'time limit: marked failed with the reason'
+    $idQ = '20260102-000004-inlimit'
+    New-ScriptJob $idQ 'exit 0' 5
+    Run-Tick
+    Check (Wait-Done $idQ) 'time limit: a job that ends inside its limit is done'
+    $qj = [IO.File]::ReadAllText((Join-Path $root ('done\' + $idQ + '.json'))) | ConvertFrom-Json
+    Check ($qj.state -eq 'done') 'time limit: ... with state done'
+    Check ((Get-JobTimeLimitMinutes ([pscustomobject]@{ agent = 'claude-code' })) -eq 120) 'time limit: a Claude Code job with none gets 120 minutes'
+    Check ((Get-JobTimeLimitMinutes ([pscustomobject]@{ agent = 'script' })) -eq 0) 'time limit: a script with none is never stopped'
+    Check ((Get-JobTimeLimitMinutes ([pscustomobject]@{ agent = 'claude-code'; timeLimitMinutes = 0 })) -eq 0) 'time limit: 0 on a Claude Code job means never'
+    $idL = & $psExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $scripts 'enqueue-claude.ps1') -Name tl -Prompt 'hi' -TimeLimitMinutes 45
+    $lj = [IO.File]::ReadAllText((Join-Path $root ('queue\' + $idL + '.json'))) | ConvertFrom-Json
+    Check ($lj.timeLimitMinutes -eq 45) 'enqueue-claude: -TimeLimitMinutes is written into the job'
+
+    # Clean-up: old finished jobs go with their logs, recent ones stay, the log file loses its old lines.
+    $old = Get-Date
+    foreach ($n in 'old1', 'new1') {
+        [IO.File]::WriteAllText((Join-Path $root ('done\' + $n + '.json')), '{}', $utf8)
+        foreach ($ext in '.out.txt', '.result.txt') { [IO.File]::WriteAllText((Join-Path $root ('logs\' + $n + $ext)), 'x', $utf8) }
+    }
+    foreach ($f in (Get-ChildItem -LiteralPath $root -Recurse -File -Filter 'old1*')) { $f.LastWriteTime = $old.AddDays(-40) }
+    [IO.File]::WriteAllText((Join-Path $root 'dispatcher.log'), ($old.AddDays(-40).ToString('yyyy-MM-dd') + ' 10:00:00 START old' + "`r`n" + $old.ToString('yyyy-MM-dd') + ' 10:00:00 START new' + "`r`n"), [Text.Encoding]::ASCII)
+    $removed = Remove-OldJobs $root $old
+    Check ($removed -eq 1 -and -not (Test-Path -LiteralPath (Join-Path $root 'done\old1.json'))) 'clean-up: a job finished 40 days ago is deleted'
+    Check (-not (Test-Path -LiteralPath (Join-Path $root 'logs\old1.out.txt')) -and -not (Test-Path -LiteralPath (Join-Path $root 'logs\old1.result.txt'))) 'clean-up: its logs and answer go with it'
+    Check ((Test-Path -LiteralPath (Join-Path $root 'done\new1.json')) -and (Test-Path -LiteralPath (Join-Path $root 'logs\new1.out.txt'))) 'clean-up: a recent job and its logs stay'
+    $logText = [IO.File]::ReadAllText((Join-Path $root 'dispatcher.log'))
+    Check ($logText -like '*START new*' -and $logText -notlike '*START old*') 'clean-up: the log file loses lines older than 30 days'
 } finally {
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
 }
