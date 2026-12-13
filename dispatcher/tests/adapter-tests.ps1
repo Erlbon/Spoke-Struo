@@ -5,6 +5,7 @@ $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
 $src = Split-Path -Parent $here
 . (Join-Path $src 'adapters\claude-code.ps1')
+. (Join-Path $src 'adapters\agy.ps1')
 . (Join-Path $src 'quota-limit.ps1')
 
 $script:fail = 0
@@ -75,6 +76,67 @@ try {
     [IO.File]::WriteAllText($qpath, '{"schema":99}', $utf8)
     Check ((Get-ClaudeQuota -Path $qpath -Now $now).state -eq 'unknown') 'an unknown format is unknown'
 
+    # ---------------------------------------------------------------- agy: command line, input, answer, quota (shapes read from agy 1.5.30)
+    $c = Get-AgyCommand
+    Check ($c.command -eq 'agy' -and (@($c.args) -join ' ') -eq '--input-format stream-json --output-format stream-json') 'agy: default arguments read the prompt from stdin and print JSON events'
+    $s = @((Get-AgyCommand -Model 'claude-sonnet-5-5-low' -Mode 'plan').args) -join ' '
+    Check ($s -like '*--model claude-sonnet-5-5-low*' -and $s -like '*--mode plan*') 'agy: model and mode reach the command line'
+    $s = @((Get-AgyCommand -Mode 'plan' -ApproveEverything).args) -join ' '
+    Check ($s -like '*--dangerously-skip-permissions*' -and $s -notlike '*--mode*') 'agy: approve everything replaces the mode'
+
+    $agyPrompt = 'Hei ' + $ae + $oe + $aa + ' "quoted"' + "`n" + 'second line'
+    $in = ConvertTo-AgyInput $agyPrompt
+    $ev = $in.TrimEnd() | ConvertFrom-Json
+    Check ($in.EndsWith("`n") -and $ev.event -eq 'user' -and $ev.message.content -eq $agyPrompt) 'agy: the prompt goes in as one JSON line and comes back unchanged'
+
+    $agyOk = '{"event":"init","conversation_id":"c1","init":{"cwd":"x"}}' + "`n" + '{"event":"step_update","step_update":{"step_index":1}}' + "`n" +
+        '{"event":"result","result":{"conversation_id":"c1","status":"SUCCESS","response":"ok\n","duration_seconds":2.5,"num_turns":1,"usage":{"total_tokens":10}}}' + "`n"
+    $r = Read-AgyResult -Text $agyOk
+    Check ($r.ok -and -not $r.isError -and $r.text -eq "ok`n" -and $r.sessionId -eq 'c1' -and $r.numTurns -eq 1 -and $r.durationMs -eq 2500 -and $r.subtype -eq 'SUCCESS') 'agy: a normal answer is read from the result event'
+    $agyBad = '{"event":"result","result":{"conversation_id":"","status":"ERROR","response":"","error":"model x is not recognized\nAvailable models: y","num_turns":0}}'
+    $r = Read-AgyResult -Text $agyBad
+    Check ($r.ok -and $r.isError -and $r.subtype -eq 'ERROR: model x is not recognized') 'agy: an ERROR status is flagged, with the first line of its error'
+    Check (-not (Read-AgyResult -Text '{"event":"init","conversation_id":"c1"}').ok) 'agy: output without a result event is not an answer'
+    Check (-not (Read-AgyResult -Text '').ok) 'agy: no output is not an answer'
+
+    $usage = '{"conversation_id":"","status":"SUCCESS","response":"","command":{"name":"usage","data":{"groups":[' +
+        '{"name":"Gemini Models","buckets":[{"id":"gemini-weekly","window":"weekly","remaining_fraction":0.16,"reset_time":"2026-12-19T19:02:42Z"},{"id":"gemini-5h","window":"5h","remaining_fraction":0.55,"reset_time":"2026-12-13T19:41:18Z"}]},' +
+        '{"name":"Claude and GPT models","buckets":[{"id":"3p-weekly","window":"weekly","remaining_fraction":0.5,"reset_time":"2026-12-20T10:52:34Z"},{"id":"3p-5h","window":"5h","remaining_fraction":1}]}]}}}'
+    $uq = ConvertFrom-AgyUsage -Json $usage
+    $gem = $uq | Where-Object { $_.source -eq 'agy-gemini' }
+    $cla = $uq | Where-Object { $_.source -eq 'agy-claude' }
+    Check ($uq.Count -eq 2 -and $gem.sevenDay.usedPercent -eq 84 -and $gem.fiveHour.usedPercent -eq 45) 'agy quota: what is left becomes what is used'
+    Check (([datetimeoffset]::Parse($gem.fiveHour.resetsAt, $inv)).UtcDateTime -eq [datetime]::Parse('2026-12-13T19:41:18Z').ToUniversalTime()) 'agy quota: the reset time is kept'
+    Check ($cla.fiveHour.usedPercent -eq 0 -and $null -eq $cla.fiveHour.resetsAt -and $cla.sevenDay.usedPercent -eq 50) 'agy quota: a window with no reset time is kept without one'
+    Check ($null -eq (ConvertFrom-AgyUsage -Json 'garbage') -and $null -eq (ConvertFrom-AgyUsage -Json '{"command":{"data":{"groups":[]}}}')) 'agy quota: garbage or no groups gives nothing'
+
+    # A stand-in agy on the path: prints the usage JSON and counts its calls. LOCALAPPDATA points at an empty folder so a real agy is never found.
+    $fakeBin = Join-Path $tmp 'fakeagy'
+    New-Item -ItemType Directory -Force -Path $fakeBin | Out-Null
+    [IO.File]::WriteAllText((Join-Path $fakeBin 'usage.json'), $usage, $utf8)
+    [IO.File]::WriteAllText((Join-Path $fakeBin 'agy.cmd'), "@echo off`r`necho x>> `"%~dp0calls.txt`"`r`ntype `"%~dp0usage.json`"`r`n", [Text.Encoding]::ASCII)
+    $oldPath0 = $env:PATH; $oldLocal0 = $env:LOCALAPPDATA; $oldHome0 = $env:STRUO_HOME
+    try {
+        $env:STRUO_HOME = Join-Path $tmp 'agyhome'
+        $env:LOCALAPPDATA = Join-Path $tmp 'nolocal'
+        $env:PATH = $oldPath0
+        Check ($null -eq (Get-AgyPath)) 'agy: not installed = no path'
+        New-Item -ItemType Directory -Force -Path (Join-Path $env:LOCALAPPDATA 'agy\bin') | Out-Null
+        [IO.File]::WriteAllText((Join-Path $env:LOCALAPPDATA 'agy\bin\agy.exe'), '', $utf8)
+        Check ((Get-AgyPath) -like '*agy\bin\agy.exe') 'agy: found in its install folder when the PATH has not been updated'
+        Remove-Item -LiteralPath (Join-Path $env:LOCALAPPDATA 'agy') -Recurse -Force
+        $env:PATH = $fakeBin + ';' + $oldPath0
+        Check ((Update-AgyQuota) -eq $true) 'agy quota: the files are written from agy usage --json'
+        $g1 = Get-ClaudeQuota -Path (Get-QuotaFilePath 'agy-gemini')
+        $g2 = Get-ClaudeQuota -Path (Get-QuotaFilePath 'agy-claude')
+        Check ($g1.state -eq 'ok' -and $g1.sevenDay.usedPercent -eq 84 -and $g2.state -eq 'ok' -and $g2.label -like '*Claude*') 'agy quota: both files read back as quota'
+        $null = Update-AgyQuota
+        Check (@(Get-Content -LiteralPath (Join-Path $fakeBin 'calls.txt')).Count -eq 1) 'agy quota: asked again within 5 minutes it does not call agy again'
+    } finally {
+        $env:PATH = $oldPath0; $env:LOCALAPPDATA = $oldLocal0
+        if ($null -eq $oldHome0) { Remove-Item Env:\STRUO_HOME -ErrorAction SilentlyContinue } else { $env:STRUO_HOME = $oldHome0 }
+    }
+
     # ---------------------------------------------------------------- the status-line script, as Claude Code runs it
     $psExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
     $home1 = Join-Path $tmp 'home1'
@@ -109,7 +171,7 @@ try {
     $scripts = Join-Path $tmp 'scripts'
     New-Item -ItemType Directory -Force -Path $scripts, (Join-Path $scripts 'adapters') | Out-Null
     foreach ($f in 'common.ps1', 'quota-limit.ps1', 'dispatcher.ps1', 'runjob.ps1', 'enqueue-claude.ps1', 'allow-job.ps1', 'cancel-job.ps1') { Copy-Item -LiteralPath (Join-Path $src $f) -Destination $scripts }
-    Copy-Item -LiteralPath (Join-Path $src 'adapters\claude-code.ps1') -Destination (Join-Path $scripts 'adapters')
+    foreach ($f in 'claude-code.ps1', 'agy.ps1') { Copy-Item -LiteralPath (Join-Path $src ('adapters\' + $f)) -Destination (Join-Path $scripts 'adapters') }
     $env:STRUO_HOME = Join-Path $tmp 'home'
     $root = Join-Path $env:STRUO_HOME 'dispatcher'
     New-Item -ItemType Directory -Force -Path $root | Out-Null
@@ -324,6 +386,67 @@ $out.Flush()
     $idL = & $psExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $scripts 'enqueue-claude.ps1') -Name tl -Prompt 'hi' -TimeLimitMinutes 45
     $lj = [IO.File]::ReadAllText((Join-Path $root ('queue\' + $idL + '.json'))) | ConvertFrom-Json
     Check ($lj.timeLimitMinutes -eq 45) 'enqueue-claude: -TimeLimitMinutes is written into the job'
+
+    # agy jobs: a stand-in plays agy (reads the JSON line on stdin, prints stream-json events); the fake agy.cmd from above answers usage.
+    Copy-Item -LiteralPath (Join-Path $src 'enqueue-agy.ps1') -Destination $scripts -Force
+    $fakeAgy = Join-Path $scripts 'fake-agy.ps1'
+    $fakeAgyText = @'
+$in = [Console]::OpenStandardInput()
+$ms = New-Object IO.MemoryStream
+$in.CopyTo($ms)
+$line = [Text.Encoding]::UTF8.GetString($ms.ToArray()).Trim()
+$content = ($line | ConvertFrom-Json).message.content
+$o = @{ event = 'result'; result = @{ conversation_id = 'agy-fake-1'; status = 'SUCCESS'; response = ('you said: ' + $content); duration_seconds = 0.5; num_turns = 1 } }
+$bytes = (New-Object Text.UTF8Encoding($false)).GetBytes(($o | ConvertTo-Json -Compress -Depth 5) + "`n")
+$out = [Console]::OpenStandardOutput()
+$out.Write($bytes, 0, $bytes.Length)
+$out.Flush()
+'@
+    [IO.File]::WriteAllText($fakeAgy, $fakeAgyText, $utf8)
+    function New-AgyJob([string]$id, $quotaLimit) {
+        $j = [ordered]@{ id = $id; agent = 'agy'; createdAt = 'x'; needsAllow = $false; allowedAt = $null; condition = $null
+            action = [ordered]@{ command = 'powershell.exe'; args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $fakeAgy); workdir = $null; stdin = $agyPrompt } }
+        if ($quotaLimit) { $j.quotaLimit = $quotaLimit }
+        [IO.File]::WriteAllText((Join-Path $root ('queue\' + $id + '.json')), ($j | ConvertTo-Json -Depth 6), $utf8)
+    }
+    $oldPath1 = $env:PATH; $oldLocal1 = $env:LOCALAPPDATA
+    try {
+        $env:PATH = $fakeBin + ';' + $oldPath1
+        $env:LOCALAPPDATA = Join-Path $tmp 'nolocal'
+        $idA = '20260103-000000-agy'
+        New-AgyJob $idA $null
+        Run-Tick
+        Check (Wait-Done $idA) 'agy: a job runs through the tick and ends'
+        $aj = [IO.File]::ReadAllText((Join-Path $root ('done\' + $idA + '.json'))) | ConvertFrom-Json
+        Check ($aj.state -eq 'done' -and $aj.result.sessionId -eq 'agy-fake-1' -and $aj.result.subtype -eq 'SUCCESS') 'agy: the done record has state done, the conversation id and the status'
+        $ans = [IO.File]::ReadAllText((Join-Path $root ('logs\' + $idA + '.result.txt')), [Text.Encoding]::UTF8)
+        Check ($ans -eq ('you said: ' + $agyPrompt)) 'agy: the prompt reached agy as a JSON line and the answer file holds the reply (quotes, newline and non-ASCII letters intact)'
+
+        # A job limited by agy's quota: held while the Gemini 5-hour limit is above its maximum, started when it is below.
+        $fresh1 = ConvertFrom-AgyUsage -Json $usage
+        $q95 = $fresh1 | Where-Object { $_.source -eq 'agy-gemini' }
+        $q95.fiveHour.usedPercent = 95
+        Write-ClaudeQuotaFile -Quota $q95 -Path (Get-QuotaFilePath 'agy-gemini')
+        $idH = '20260103-000001-agyheld'
+        New-AgyJob $idH ([ordered]@{ source = 'agy-gemini'; fiveHourMaxPercent = 80 })
+        Run-Tick
+        Start-Sleep -Seconds 3
+        $hj = [IO.File]::ReadAllText((Join-Path $root ('queue\' + $idH + '.json'))) | ConvertFrom-Json
+        Check ((-not (Test-Path -LiteralPath (Join-Path $root ('running\' + $idH + '.json')))) -and $hj.quotaHold.reason -eq 'over') 'agy: a job over its limit on the agy quota is held, with the reason'
+        $q95.fiveHour.usedPercent = 10
+        Write-ClaudeQuotaFile -Quota $q95 -Path (Get-QuotaFilePath 'agy-gemini')
+        Run-Tick
+        Check (Wait-Done $idH) 'agy: when the quota is under the limit the job starts'
+    } finally {
+        $env:PATH = $oldPath1; $env:LOCALAPPDATA = $oldLocal1
+    }
+
+    $idQ1 = & $psExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $scripts 'enqueue-agy.ps1') -Name eq -Prompt 'hi' -Mode plan -Model claude-sonnet-5-5-low -QuotaGroup Claude -MaxWeekPercent 90 -TimeLimitMinutes 30
+    $ej = [IO.File]::ReadAllText((Join-Path $root ('queue\' + $idQ1 + '.json'))) | ConvertFrom-Json
+    Check ($ej.agent -eq 'agy' -and $ej.needsAllow -eq $true -and $ej.action.stdin -eq 'hi' -and $ej.timeLimitMinutes -eq 30) 'enqueue-agy: an agy job that needs Allow, the prompt in stdin as plain text'
+    Check ((($ej.action.args -join ' ') -like '*--mode plan*') -and (($ej.action.args -join ' ') -like '*--model claude-sonnet-5-5-low*')) 'enqueue-agy: mode and model are in the command line'
+    Check ($ej.quotaLimit.source -eq 'agy-claude' -and $ej.quotaLimit.weekMaxPercent -eq 90) 'enqueue-agy: the limit reads the quota group that was asked for'
+    Check ((Get-JobTimeLimitMinutes ([pscustomobject]@{ agent = 'agy' })) -eq 120) 'time limit: an agy job with none gets 120 minutes'
 
     # Clean-up: old finished jobs go with their logs, recent ones stay, the log file loses its old lines.
     $old = Get-Date

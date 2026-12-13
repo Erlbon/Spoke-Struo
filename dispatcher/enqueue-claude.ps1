@@ -29,12 +29,7 @@ $ErrorActionPreference = 'Stop'
 if ($WaitForFiveHourReset -and $PSBoundParameters.ContainsKey('MaxFiveHourPercent')) { throw '-WaitForFiveHourReset and -MaxFiveHourPercent cannot be used together' }
 . (Join-Path $PSScriptRoot 'common.ps1')
 . (Join-Path $PSScriptRoot 'adapters\claude-code.ps1')
-$queue = Join-Path (Get-DispatcherDataRoot) 'queue'
-New-Item -ItemType Directory -Force -Path $queue | Out-Null
-$cond = $null
-if ($PSBoundParameters.ContainsKey('After')) { $cond = @{ type = 'after'; at = $After.ToString('yyyy-MM-ddTHH:mm:ss') } }
-elseif ($FileExists) { $cond = @{ type = 'fileExists'; path = $FileExists } }
-elseif ($PSBoundParameters.ContainsKey('ProcessExited')) { $cond = @{ type = 'processExited'; pid = $ProcessExited } }
+$cond = New-JobCondition (Get-Bound $PSBoundParameters 'After') $FileExists (Get-Bound $PSBoundParameters 'ProcessExited')
 
 $cmdArgs = @{}
 foreach ($k in 'Model', 'MaxTurns', 'PermissionMode', 'AllowedTools', 'MaxBudgetUsd') {
@@ -42,26 +37,6 @@ foreach ($k in 'Model', 'MaxTurns', 'PermissionMode', 'AllowedTools', 'MaxBudget
 }
 $c = Get-ClaudeCodeCommand @cmdArgs
 
-$limit = $null
-if ($PSBoundParameters.ContainsKey('MaxFiveHourPercent') -or $PSBoundParameters.ContainsKey('MaxWeekPercent') -or $WaitForFiveHourReset) {
-    $limit = [ordered]@{ source = 'claude-code-cli' }
-    if ($PSBoundParameters.ContainsKey('MaxFiveHourPercent')) { $limit.fiveHourMaxPercent = $MaxFiveHourPercent }
-    if ($PSBoundParameters.ContainsKey('MaxWeekPercent')) { $limit.weekMaxPercent = $MaxWeekPercent }
-    if ($WaitForFiveHourReset) { $limit.waitForFiveHourReset = $true }
-}
-
-$id = '{0}-{1}' -f (Get-Date -Format 'yyyyMMdd-HHmmss'), $Name
-$job = [ordered]@{
-    id         = $id
-    agent      = 'claude-code'
-    createdAt  = (Get-Date -Format 'yyyy-MM-dd HH:mm:ss')
-    needsAllow = $true
-    allowedAt  = $null
-    condition  = $cond
-    action     = [ordered]@{ command = $c.command; args = @($c.args); workdir = $WorkDir; stdin = $Prompt }
-}
-if ($limit) { $job.quotaLimit = $limit }
-if ($PSBoundParameters.ContainsKey('TimeLimitMinutes')) { $job.timeLimitMinutes = $TimeLimitMinutes }
-$path = Join-Path $queue ($id + '.json')
-[IO.File]::WriteAllText($path, ($job | ConvertTo-Json -Depth 6), (New-Object Text.UTF8Encoding($false)))
-Write-Output $id
+$limit = New-QuotaLimit 'claude-code-cli' (Get-Bound $PSBoundParameters 'MaxFiveHourPercent') (Get-Bound $PSBoundParameters 'MaxWeekPercent') $WaitForFiveHourReset
+$action = [ordered]@{ command = $c.command; args = @($c.args); workdir = $WorkDir; stdin = $Prompt }
+Write-Output (Add-PromptJob $Name 'claude-code' $action $cond $limit (Get-Bound $PSBoundParameters 'TimeLimitMinutes'))
