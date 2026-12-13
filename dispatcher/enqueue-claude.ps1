@@ -6,6 +6,7 @@
 # Quota limits (card 2752B; any of them, none = no limit): -MaxFiveHourPercent 80 ("do not start while the 5-hour limit is above
 # 80%"), -MaxWeekPercent 90, or -WaitForFiveHourReset (start when the current 5-hour window has reset; not with
 # -MaxFiveHourPercent). A limited job starts only on a fresh quota reading (see quota-limit.ps1); until then it is held.
+# Time limit (card 2982B): -TimeLimitMinutes 90 stops the job after 90 minutes; 0 = never. Without it a prompt is stopped after 120.
 # ASCII only (Windows PowerShell 5.1 reads BOM-less files as ANSI); the job file itself is UTF-8, so the prompt may hold any letters.
 param(
     [Parameter(Mandatory = $true)][string]$Name,
@@ -21,7 +22,8 @@ param(
     [int]$ProcessExited,
     [ValidateRange(0, 100)][int]$MaxFiveHourPercent,
     [ValidateRange(0, 100)][int]$MaxWeekPercent,
-    [switch]$WaitForFiveHourReset
+    [switch]$WaitForFiveHourReset,
+    [ValidateRange(0, 100000)][int]$TimeLimitMinutes
 )
 $ErrorActionPreference = 'Stop'
 if ($WaitForFiveHourReset -and $PSBoundParameters.ContainsKey('MaxFiveHourPercent')) { throw '-WaitForFiveHourReset and -MaxFiveHourPercent cannot be used together' }
@@ -59,6 +61,7 @@ $job = [ordered]@{
     action     = [ordered]@{ command = $c.command; args = @($c.args); workdir = $WorkDir; stdin = $Prompt }
 }
 if ($limit) { $job.quotaLimit = $limit }
+if ($PSBoundParameters.ContainsKey('TimeLimitMinutes')) { $job.timeLimitMinutes = $TimeLimitMinutes }
 $path = Join-Path $queue ($id + '.json')
 [IO.File]::WriteAllText($path, ($job | ConvertTo-Json -Depth 6), (New-Object Text.UTF8Encoding($false)))
 Write-Output $id

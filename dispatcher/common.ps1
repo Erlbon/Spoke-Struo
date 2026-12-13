@@ -16,3 +16,35 @@ function Read-Job([string]$path) { return ([IO.File]::ReadAllText($path) | Conve
 function Write-Job($job, [string]$path) {
     [IO.File]::WriteAllText($path, ($job | ConvertTo-Json -Depth 6), (New-Object Text.UTF8Encoding($false)))
 }
+
+# Card 2982B: how long a job may run before the runner stops it, in minutes; 0 = never. A job's own timeLimitMinutes wins
+# (the Code room's form writes 0 when its box is empty); without one, a Claude Code prompt gets 120 and a script gets none.
+function Get-JobTimeLimitMinutes($job) {
+    if ($job.PSObject.Properties['timeLimitMinutes'] -and $null -ne $job.timeLimitMinutes) { return [double]$job.timeLimitMinutes }
+    if ($job.agent -eq 'claude-code') { return 120 }
+    return 0
+}
+
+# Card 2983A: finished jobs, their logs and answers, and the log file's lines are kept this long.
+$script:KeepDays = 30
+
+# Deletes done jobs older than $Days days (by the file's time) with their logs and answers, and cuts dispatcher.log to its
+# last $Days days. Returns how many jobs it deleted.
+function Remove-OldJobs([string]$root, [datetime]$now, [int]$Days = $script:KeepDays) {
+    $cutoff = $now.AddDays(-$Days)
+    $n = 0
+    foreach ($f in Get-ChildItem -LiteralPath (Join-Path $root 'done') -File -ErrorAction SilentlyContinue) {
+        if ($f.LastWriteTime -ge $cutoff) { continue }
+        $id = $f.Name -replace '\.(json|unreadable\.txt)$', ''
+        Remove-Item -LiteralPath $f.FullName -Force
+        foreach ($l in Get-ChildItem -LiteralPath (Join-Path $root 'logs') -Filter ($id + '.*') -ErrorAction SilentlyContinue) { Remove-Item -LiteralPath $l.FullName -Force }
+        if ($f.Name -like '*.json') { $n++ }
+    }
+    $log = Join-Path $root 'dispatcher.log'
+    if (Test-Path -LiteralPath $log) {
+        $lines = @(Get-Content -LiteralPath $log)
+        $keep = @($lines | Where-Object { $_.Length -lt 10 -or $_.Substring(0, 10) -ge $cutoff.ToString('yyyy-MM-dd') })
+        if ($keep.Count -lt $lines.Count) { Set-Content -LiteralPath $log -Value $keep -Encoding ASCII }
+    }
+    return $n
+}
