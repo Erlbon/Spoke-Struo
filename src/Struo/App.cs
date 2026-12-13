@@ -7,13 +7,14 @@ using System.Windows;
 using System.Windows.Controls;
 using Struo.Core;
 using Struo.Pictures;
+using Struo.Terminal;
 
 namespace Struo
 {
     public static class App
     {
         /// <summary>Struo's parts. A new one (local models, say) is added here.</summary>
-        private static IStruoModule[] Modules() => new IStruoModule[] { new PicturesModule() };
+        private static IStruoModule[] Modules() => new IStruoModule[] { new PicturesModule(), new TerminalModule() };
 
         [STAThread]
         public static void Main()

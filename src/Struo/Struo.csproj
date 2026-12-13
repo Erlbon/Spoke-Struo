@@ -8,5 +8,8 @@
     <EmbeddedResource Include="Struo.ico" LogicalName="Struo.ico" />
     <EmbeddedResource Include="Struo-light.ico" LogicalName="Struo-light.ico" />
   </ItemGroup>
-  <ItemGroup><ProjectReference Include="..\Struo.Pictures\Struo.Pictures.csproj" /></ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Struo.Pictures\Struo.Pictures.csproj" />
+    <ProjectReference Include="..\Struo.Terminal\Struo.Terminal.csproj" />
+  </ItemGroup>
 </Project>
