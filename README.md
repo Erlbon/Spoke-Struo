@@ -4,10 +4,10 @@ The Code room's engine for [Roda](https://github.com/Erlbon/Roda): the part that
 background. *Struo* is Latin for "I build, I arrange". Like every Roda Spoke, it has a repository and a licence of its
 own: Apache 2.0.
 
-**State (12 Dec 2026): just started.** What is here is the test dispatcher, a set of PowerShell scripts, moved over from
-Roda's `docs/code-room-dispatcher-prototype`, and the **Claude Code adapter** (start a prompt job, read its answer, read
-the quota from a status-line feed; [docs/ADAPTER-CLAUDE-CODE.md](docs/ADAPTER-CLAUDE-CODE.md)), tested with a stand-in
-program and once with a real prompt (12 Dec 2026). The real dispatcher, the queue panel in Roda and the quota strip are not built yet.
+**State (13 Dec 2026):** the dispatcher is a set of PowerShell scripts run by Task Scheduler (Erlend chose on 13 Dec to keep
+it that way, not to replace it with a program). It has the **Claude Code adapter** (start a prompt job, read its answer,
+read the quota from a status-line feed; [docs/ADAPTER-CLAUDE-CODE.md](docs/ADAPTER-CLAUDE-CODE.md)), a time limit per job, a
+clean-up of old jobs, and it carries on past an unreadable job file. Roda's Code room has the queue panel and the quota strip.
 The design and what is decided is in [docs/DESIGN.md](docs/DESIGN.md).
 
 ## What it is for
@@ -22,16 +22,16 @@ The design and what is decided is in [docs/DESIGN.md](docs/DESIGN.md).
 - **A quota strip**: the 5-hour and weekly limits, with the age of the numbers. Never a guessed number: "unknown" when
   no source is known.
 
-## The test dispatcher (`dispatcher/`)
+## The dispatcher (`dispatcher/`)
 
 Windows PowerShell 5.1, a per-user scheduled task (no administrator rights), Windows 11 x64.
 
 | File | What it does |
 |---|---|
-| `install.ps1` | Registers the task `AgentDispatcherTest`: every minute, hidden |
-| `dispatcher.ps1` | One tick: starts due jobs, at most two at once; writes a heartbeat and a log line |
-| `runjob.ps1` | Runs one job and writes its result |
-| `enqueue.ps1` | Adds a job: `-After <time>`, `-FileExists <path>`, `-ProcessExited <pid>`, or none |
+| `install.ps1` | Registers the task `Spoke-Struo dispatcher` (every minute, hidden); removes the earlier `AgentDispatcherTest` |
+| `dispatcher.ps1` | One tick: starts due jobs, at most two at once; writes a heartbeat and a log line; moves an unreadable job file to `done\` as failed; deletes finished jobs older than 30 days |
+| `runjob.ps1` | Runs one job and writes its result; stops it after its time limit (`timeLimitMinutes`; a Claude Code prompt gets 120 when it has none, a script none) |
+| `enqueue.ps1` | Adds a job: `-After <time>`, `-FileExists <path>`, `-ProcessExited <pid>`, or none; `-TimeLimitMinutes` |
 | `uninstall.ps1` | Removes the task |
 | `statusline-dump.ps1` | A Claude Code status-line script: writes the JSON it receives, with the plan limits, to a file |
 | `adapters/claude-code.ps1` | The Claude Code adapter's functions: command line, answer, quota |
@@ -39,7 +39,7 @@ Windows PowerShell 5.1, a per-user scheduled task (no administrator rights), Win
 | `enqueue-claude.ps1`, `allow-job.ps1`, `cancel-job.ps1` | Queue a Claude Code prompt job (`-MaxFiveHourPercent`, `-MaxWeekPercent`, `-WaitForFiveHourReset` set a quota limit); allow it to start (it never starts without Allow); cancel a job that has not started |
 | `common.ps1` | The data folder and the job file functions the scripts share |
 | `quota-limit.ps1` | A job's quota limit: held until the 5-hour or weekly limit is met on a fresh reading, or the 5-hour window has reset |
-| `tests/adapter-tests.ps1` | 68 checks of the adapter, the Allow gate, Cancel and the quota limits, no quota spent |
+| `tests/adapter-tests.ps1` | 84 checks of the adapter, the Allow gate, Cancel, the quota limits, an unreadable job file, the time limit and the clean-up; no quota spent |
 
 **Where the queue lives (since 12 Dec 2026):** `%USERPROFILE%\.spoke-struo\dispatcher\` (`STRUO_HOME` replaces
 `%USERPROFILE%\.spoke-struo`) with `queue\`, `running\`, `done\`, `logs\`, `heartbeat.txt`, `dispatcher.log` and `dispatcher.lock`. It is no

@@ -1,4 +1,4 @@
-# Agent job dispatcher, TEST version. One tick: start due jobs. Task Scheduler runs it every minute.
+# Agent job dispatcher. One tick: start due jobs. Task Scheduler runs it every minute.
 # Agent-neutral: a job is a condition plus a command line. Any AI agent is just a different command line.
 # ASCII only (Windows PowerShell 5.1 reads BOM-less files as ANSI).
 $ErrorActionPreference = 'Stop'
@@ -28,6 +28,21 @@ function Write-Log([string]$msg) {
     Add-Content -LiteralPath (Join-Path $root 'dispatcher.log') -Value $line -Encoding ASCII
 }
 
+# A job file that cannot be read must not stop the jobs behind it: it moves to the done list as failed (the original text
+# is kept beside it as <id>.unreadable.txt). A file written less than a minute ago may still be being written: it waits.
+# Returns the job, or $null when the file was unreadable (moved) or is still being written.
+function Read-JobOrSideline([IO.FileInfo]$file) {
+    try { return (Read-Job $file.FullName) } catch { }
+    if ($file.LastWriteTime -gt (Get-Date).AddMinutes(-1)) { return $null }
+    $id = $file.BaseName
+    $now = Get-Date -Format 'yyyy-MM-dd HH:mm:ss'
+    $done = Join-Path $root 'done'
+    Move-Item -LiteralPath $file.FullName -Destination (Join-Path $done ($id + '.unreadable.txt')) -Force
+    Write-Job ([ordered]@{ id = $id; agent = 'script'; state = 'failed'; endedAt = $now; note = 'unreadable job file' }) (Join-Path $done ($id + '.json'))
+    Write-Log ('FAILED ' + $id + ' (unreadable job file)')
+    return $null
+}
+
 # One tick at a time: the lock is held for the life of this process.
 $lock = $null
 try {
@@ -46,9 +61,13 @@ try {
     $hb = @((Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), ('user: ' + $env:USERNAME), (Get-QuotaHeartbeatLine $quota))
     Set-Content -LiteralPath (Join-Path $root 'heartbeat.txt') -Value $hb -Encoding ASCII
 
+    $removed = Remove-OldJobs $root (Get-Date)
+    if ($removed -gt 0) { Write-Log ('CLEANED ' + $removed + ' finished jobs older than ' + $script:KeepDays + ' days') }
+
     # 1. Running jobs whose wrapper process vanished without writing a result: mark them lost.
     foreach ($f in Get-ChildItem -LiteralPath (Join-Path $root 'running') -Filter '*.json' -ErrorAction SilentlyContinue) {
-        $job = Read-Job $f.FullName
+        $job = Read-JobOrSideline $f
+        if (-not $job) { continue }
         $alive = $false
         if ($job.runnerPid) {
             $p = Get-Process -Id $job.runnerPid -ErrorAction SilentlyContinue
@@ -67,7 +86,8 @@ try {
     $running = @(Get-ChildItem -LiteralPath (Join-Path $root 'running') -Filter '*.json' -ErrorAction SilentlyContinue).Count
     foreach ($f in Get-ChildItem -LiteralPath (Join-Path $root 'queue') -Filter '*.json' -ErrorAction SilentlyContinue | Sort-Object Name) {
         if ($running -ge $maxRunning) { break }
-        $job = Read-Job $f.FullName
+        $job = Read-JobOrSideline $f
+        if (-not $job) { continue }
         # A job that needs Allow (card 2754B: a real agent prompt costs quota) waits until allowedAt is set.
         if ($job.needsAllow -and -not $job.allowedAt) { continue }
         # A job with a quota limit (card 2752B) starts only when the limit is met on a fresh reading; else it is held.
