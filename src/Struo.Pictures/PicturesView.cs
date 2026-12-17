@@ -175,6 +175,7 @@ namespace Struo.Pictures
         {
             // A new picture is shown at once, unless you are looking at an older one.
             bool follow = _list.SelectedIndex <= 0;
+            bool replacedSelected = _tiles.TryGetValue(p.Path, out Tile old) && _list.SelectedItem == old;
             Forget(p.Path, keepSelection: true);
             var tile = new Tile { Picture = p, ToolTip = p.Path };
             tile.Name1.Text = Path.GetFileName(p.Path);
@@ -184,6 +185,7 @@ namespace Struo.Pictures
             _tiles[p.Path] = tile;
             while (_list.Items.Count > MostShown) Forget(((Tile)_list.Items[_list.Items.Count - 1]).Picture.Path);
             if (follow) { _list.SelectedIndex = 0; _list.ScrollIntoView(_list.Items[0]); }
+            else if (replacedSelected) _list.SelectedItem = tile;
             if (isNew) _host.Status($"New picture: {Path.GetFileName(p.Path)}");
             _ = LoadThumb(tile);
         }
