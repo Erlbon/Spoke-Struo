@@ -17,10 +17,7 @@ $ErrorActionPreference = 'Stop'
 $root = Get-DispatcherDataRoot
 $queue = Join-Path $root 'queue'
 New-Item -ItemType Directory -Force -Path $queue | Out-Null
-$cond = $null
-if ($PSBoundParameters.ContainsKey('After')) { $cond = @{ type = 'after'; at = $After.ToString('yyyy-MM-ddTHH:mm:ss') } }
-elseif ($FileExists) { $cond = @{ type = 'fileExists'; path = $FileExists } }
-elseif ($PSBoundParameters.ContainsKey('ProcessExited')) { $cond = @{ type = 'processExited'; pid = $ProcessExited } }
+$cond = New-JobCondition (Get-Bound $PSBoundParameters 'After') $FileExists (Get-Bound $PSBoundParameters 'ProcessExited')
 $id = '{0}-{1}' -f (Get-Date -Format 'yyyyMMdd-HHmmss'), $Name
 $job = [ordered]@{
     id        = $id
@@ -31,5 +28,5 @@ $job = [ordered]@{
 }
 if ($PSBoundParameters.ContainsKey('TimeLimitMinutes')) { $job.timeLimitMinutes = $TimeLimitMinutes }   # card 2982B; a script has none unless given
 $path = Join-Path $queue ($id + '.json')
-$job | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $path -Encoding ASCII
+Write-Job $job $path
 Write-Output $path
