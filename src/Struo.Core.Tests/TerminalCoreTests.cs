@@ -92,11 +92,14 @@ public sealed class TerminalCoreTests
         Assert.True(session.SendKey("C", TerminalModifiers.Control, unshiftedCodepoint: 'c'));
         // Bracketed paste wraps text with CSI 200~ ... CSI 201~ and normalizes CRLF -> CR
         session.SendPaste("a\r\nb");
+        // Pasted ESC and other control bytes are dropped, so text cannot end the bracketed paste early.
+        session.SendPaste("x\u001b[201~rm\ny\u0003z\tw");
 
-        byte[] readBuf = new byte[128];
+        string expected = "\u001bOA\x03\u001b[200~a\rb\u001b[201~" + "\u001b[200~x[201~rm\ryz\tw\u001b[201~";
+        byte[] readBuf = new byte[256];
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
         int total = 0;
-        while (total < 19)
+        while (total < expected.Length)
         {
             int n = await clientToServer.ReadAsync(readBuf.AsMemory(total), cts.Token);
             if (n == 0) break;
@@ -104,7 +107,27 @@ public sealed class TerminalCoreTests
         }
 
         string received = Encoding.UTF8.GetString(readBuf, 0, total);
-        Assert.Equal("\u001bOA\x03\u001b[200~a\rb\u001b[201~", received);
+        Assert.Equal(expected, received);
+    }
+
+    [Fact]
+    public void StartPty_FailedStartCanBeRetriedOnTheSameSession()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+
+        using var session = new TerminalEngineSession(columns: 80, rows: 24);
+        Assert.ThrowsAny<Exception>(() => session.StartPty(new TerminalLaunchSpec(
+            DisplayName: "Missing",
+            Executable: "roda-no-such-program.exe",
+            Arguments: Array.Empty<string>())));
+
+        var exited = new ManualResetEventSlim(false);
+        session.ProcessExited += _ => exited.Set();
+        session.StartPty(new TerminalLaunchSpec(
+            DisplayName: "Retry",
+            Executable: "cmd.exe",
+            Arguments: new[] { "/c", "exit 0" }));
+        Assert.True(exited.Wait(TimeSpan.FromSeconds(10)), "Expected the retried child process to start and exit.");
     }
 
     [Fact]
