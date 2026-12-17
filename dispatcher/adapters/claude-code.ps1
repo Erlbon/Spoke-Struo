@@ -172,8 +172,8 @@ function Get-ClaudeQuota {
         $reset = $null
         $passed = $false
         if ($w.resetsAt) {
-            $reset = [datetimeoffset]::Parse([string]$w.resetsAt, $inv)
-            if ($Now -ge $reset) { $passed = $true }
+            try { $reset = [datetimeoffset]::Parse([string]$w.resetsAt, $inv) } catch { $reset = $null }   # an unreadable time counts as none, so it cannot stop every job
+            if ($reset -and $Now -ge $reset) { $passed = $true }
         }
         $r[$name] = [pscustomobject]@{
             usedPercent = $(if ($passed) { $null } else { $w.usedPercent })

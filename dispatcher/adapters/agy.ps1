@@ -87,7 +87,7 @@ function ConvertFrom-AgyUsage {
             if (-not $b -or $null -eq $b.remaining_fraction) { return $null }
             $at = $null
             if ($b.PSObject.Properties['reset_time'] -and $b.reset_time) {
-                $at = [datetimeoffset]::Parse([string]$b.reset_time, $inv).ToLocalTime().ToString($fmt, $inv)
+                try { $at = [datetimeoffset]::Parse([string]$b.reset_time, $inv).ToLocalTime().ToString($fmt, $inv) } catch { $at = $null }   # an unreadable time counts as none
             }
             return [ordered]@{ usedPercent = [math]::Round(100 * (1 - [double]$b.remaining_fraction), 1); resetsAt = $at }
         }
