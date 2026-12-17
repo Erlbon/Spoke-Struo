@@ -108,6 +108,9 @@ try {
     Check ($uq.Count -eq 2 -and $gem.sevenDay.usedPercent -eq 84 -and $gem.fiveHour.usedPercent -eq 45) 'agy quota: what is left becomes what is used'
     Check (([datetimeoffset]::Parse($gem.fiveHour.resetsAt, $inv)).UtcDateTime -eq [datetime]::Parse('2026-12-13T19:41:18Z').ToUniversalTime()) 'agy quota: the reset time is kept'
     Check ($cla.fiveHour.usedPercent -eq 0 -and $null -eq $cla.fiveHour.resetsAt -and $cla.sevenDay.usedPercent -eq 50) 'agy quota: a window with no reset time is kept without one'
+    $badReset = $usage.Replace('2026-12-13T19:41:18Z', 'not a time')
+    $bq = ConvertFrom-AgyUsage -Json $badReset
+    Check ($null -eq ($bq | Where-Object { $_.source -eq 'agy-gemini' }).fiveHour.resetsAt -and ($bq | Where-Object { $_.source -eq 'agy-gemini' }).fiveHour.usedPercent -eq 45) 'agy quota: an unreadable reset time is kept as none, not an error'
     Check ($null -eq (ConvertFrom-AgyUsage -Json 'garbage') -and $null -eq (ConvertFrom-AgyUsage -Json '{"command":{"data":{"groups":[]}}}')) 'agy quota: garbage or no groups gives nothing'
 
     # A stand-in agy on the path: prints the usage JSON and counts its calls. LOCALAPPDATA points at an empty folder so a real agy is never found.
@@ -243,6 +246,13 @@ $out.Flush()
     $refused = $false
     try { & $psExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $scripts 'cancel-job.ps1') -Id $id3 2>$null | Out-Null; $refused = ($LASTEXITCODE -ne 0) } catch { $refused = $true }
     Check $refused 'cancel-job refuses a job that is not in the queue'
+
+    # enqueue.ps1 stores letters outside ASCII intact (card 3707).
+    Copy-Item -LiteralPath (Join-Path $src 'enqueue.ps1') -Destination $scripts -Force
+    $wd = 'C:/Users/Bj' + $oe + 'rn/proj'
+    $ePath = & $psExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $scripts 'enqueue.ps1') -Name letters -Command cmd.exe -WorkDir $wd -FileExists 'C:/x/a.txt'
+    $ej = [IO.File]::ReadAllText([string]$ePath) | ConvertFrom-Json
+    Check ($ej.action.workdir -eq $wd -and $ej.condition.type -eq 'fileExists' -and $ej.agent -eq 'script' -and -not $ej.needsAllow) 'enqueue: a work folder with non-ASCII letters is stored intact, and the condition and script agent are as before'
 
     # ---------------------------------------------------------------- quota limits (card 2752B)
     # A quota file as the status line writes it: percents, how old it is, and when each window resets.
