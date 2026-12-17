@@ -51,7 +51,7 @@ try {
     $null = $p.Handle   # without this the exit code of a process that was not waited for with -Wait reads as empty
     $limit = Get-JobTimeLimitMinutes $job
     $timedOut = $false
-    if ($limit -gt 0 -and -not $p.WaitForExit($limit * 60000)) {
+    if ($limit -gt 0 -and -not $p.WaitForExit([int][math]::Min($limit * 60000, [int]::MaxValue))) {
         & taskkill.exe /PID $p.Id /T /F | Out-Null   # the program and everything it started
         $timedOut = $true
     }
