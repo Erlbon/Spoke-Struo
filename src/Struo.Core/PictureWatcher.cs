@@ -55,7 +55,7 @@ namespace Struo.Core
             _timer = new Timer(_ => Tick());
         }
 
-        public void Start() => _timer.Change(0, 300);
+        public void Start() => _timer.Change(0, Timeout.Infinite);
 
         private void Tick()
         {
@@ -69,6 +69,8 @@ namespace Struo.Core
                     if (w.Watcher == null && DateTime.UtcNow >= w.NextTry) Open(w);
                 }
                 foreach (var p in _pending) Look(p.Key, p.Value);
+                // Look every 300 ms only while a picture is still being written; otherwise wake rarely.
+                _timer.Change(_pending.IsEmpty ? 2000 : 300, Timeout.Infinite);
             }
             finally { Monitor.Exit(_tick); }
         }
