@@ -4,6 +4,7 @@
 // so a future Route A Avalonia control can swap in cleanly without touching the engine.
 
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -61,6 +62,8 @@ public sealed class WpfTerminalControl : FrameworkElement, IDisposable
         };
     }
 
+    public event Action<string>? StatusMessage;
+
     public TerminalEngineSession Session => _session;
 
     public double FontSize
@@ -87,25 +90,29 @@ public sealed class WpfTerminalControl : FrameworkElement, IDisposable
             : _session.GetVisibleText();
         if (!string.IsNullOrEmpty(text))
         {
-            try { Clipboard.SetText(text); } catch { }
+            try { Clipboard.SetText(text); }
+            catch (COMException) { StatusMessage?.Invoke("Could not copy: the clipboard is busy."); }
         }
     }
 
     public void PasteClipboard()
     {
+        string? text = null;
         try
         {
-            if (Clipboard.ContainsText())
-            {
-                string text = Clipboard.GetText();
-                if (!string.IsNullOrEmpty(text))
-                {
-                    ClearSelection();
-                    _session.SendPaste(text);
-                }
-            }
+            if (Clipboard.ContainsText()) text = Clipboard.GetText();
         }
-        catch { }
+        catch (COMException)
+        {
+            StatusMessage?.Invoke("Could not paste: the clipboard is busy.");
+            return;
+        }
+
+        if (!string.IsNullOrEmpty(text))
+        {
+            ClearSelection();
+            _session.SendPaste(text);
+        }
     }
 
     public void ClearSelection()
@@ -302,8 +309,10 @@ public sealed class WpfTerminalControl : FrameworkElement, IDisposable
         }
 
         // Let plain printable text flow through OnTextInput so dead keys and IME work naturally.
+        // Windows reports AltGr as Ctrl+Alt together; those keys type characters such as @ { [ ] } \ $.
         bool hasCtrlOrAlt = (mods & (ModifierKeys.Control | ModifierKeys.Alt)) != 0;
-        if (!hasCtrlOrAlt && !IsSpecialKey(key))
+        bool isAltGr = (mods & (ModifierKeys.Control | ModifierKeys.Alt)) == (ModifierKeys.Control | ModifierKeys.Alt);
+        if ((!hasCtrlOrAlt || isAltGr) && !IsSpecialKey(key))
         {
             base.OnPreviewKeyDown(e);
             return;
