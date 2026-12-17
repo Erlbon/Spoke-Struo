@@ -118,6 +118,11 @@ public sealed class TerminalWorkspaceView : DockPanel
             _settings.WorkingDirectory = raw;
             _host.SaveSettings("terminal", _settings);
         }
+        else
+        {
+            _host.Status("Folder not found");
+            _workdirBox.Text = _settings.WorkingDirectory;
+        }
     }
 
     private void AdjustFontSize(double delta)
@@ -171,6 +176,17 @@ public sealed class TerminalWorkspaceView : DockPanel
     {
         int idx = _panes.IndexOf(pane);
         if (idx < 0) return;
+
+        if (pane.IsRunning)
+        {
+            MessageBoxResult answer = MessageBox.Show(
+                $"{pane.Title} is still running. Closing the pane ends it.",
+                "Close pane",
+                MessageBoxButton.OKCancel,
+                MessageBoxImage.Warning,
+                MessageBoxResult.Cancel);
+            if (answer != MessageBoxResult.OK) return;
+        }
 
         _panes.RemoveAt(idx);
         pane.Dispose();
@@ -304,6 +320,7 @@ public sealed class TerminalWorkspaceView : DockPanel
         public Border Root { get; }
         public WpfTerminalControl Control => _control;
         public string Title => _titleText.Text;
+        public bool IsRunning => _session.IsRunning;
 
         public TerminalPane(
             TerminalLaunchSpec spec,
@@ -461,6 +478,7 @@ public sealed class TerminalWorkspaceView : DockPanel
         {
             var c = new WpfTerminalControl(session, fontSize);
             c.GotKeyboardFocus += (_, _) => _onFocus(this);
+            c.StatusMessage += _onStatus;
             return c;
         }
 

@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.InteropServices;
 using Struo.Core;
 
 namespace Struo.Pictures
@@ -35,12 +36,24 @@ namespace Struo.Pictures
             {
                 Folders = new List<WatchedFolder> { new WatchedFolder
                 {
-                    Path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"),
+                    Path = DownloadsFolder(),
                     OnlyAfterUtc = DateTime.UtcNow,
                 } };
                 changed = true;
             }
             return changed;
         }
+
+        // Downloads has no Environment.SpecialFolder; it can be moved (OneDrive folder backup, another drive).
+        private static string DownloadsFolder()
+        {
+            Guid downloads = new Guid("374DE290-123F-4565-9164-39C4925E467B");
+            return SHGetKnownFolderPath(ref downloads, 0, IntPtr.Zero, out string path) == 0
+                ? path
+                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+        }
+
+        [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+        private static extern int SHGetKnownFolderPath(ref Guid id, uint flags, IntPtr token, out string path);
     }
 }

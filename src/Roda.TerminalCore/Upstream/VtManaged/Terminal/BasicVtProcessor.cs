@@ -2805,16 +2805,20 @@ public sealed partial class BasicVtProcessor : IVtProcessor,
             return;
         }
 
-        byte[] payloadBytes = _dcsBuffer.ToArray();
-        _dcsBuffer.Clear();
-
-        if (_sixelGraphicsEnabled && IsSixelDcsPayload(payloadBytes))
+        if (!_sixelGraphicsEnabled)
         {
-            // Optional Sixel follows xterm's unsuccessful-unhook policy.
-            if (!aborted) HandleSixelDcsPayload(payloadBytes);
+            _dcsBuffer.Clear();
             return;
         }
 
+        byte[] payloadBytes = _dcsBuffer.ToArray();
+        _dcsBuffer.Clear();
+
+        if (IsSixelDcsPayload(payloadBytes))
+        {
+            // Optional Sixel follows xterm's unsuccessful-unhook policy.
+            if (!aborted) HandleSixelDcsPayload(payloadBytes);
+        }
     }
 
     private void HandleSixelDcsPayload(ReadOnlySpan<byte> payload)

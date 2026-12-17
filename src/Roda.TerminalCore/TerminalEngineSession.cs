@@ -87,7 +87,7 @@ public sealed class TerminalEngineSession : IDisposable
             DefaultBackground = defaultBackground,
         };
 
-        _vt = new BasicVtProcessor(_screen, BasicVtProcessorOptions.Default)
+        _vt = new BasicVtProcessor(_screen, BasicVtProcessorOptions.Default with { KittyGraphicsStorageLimitBytes = 0 })
         {
             ResponseCallback = OnVtResponse,
             TitleCallback = OnTitleChanged,
@@ -145,13 +145,22 @@ public sealed class TerminalEngineSession : IDisposable
                 : new Dictionary<string, string>(spec.Environment, StringComparer.OrdinalIgnoreCase);
 
             _pty = pty;
-            pty.Start(
-                shell: spec.Executable,
-                columns: _screen.Columns,
-                rows: _screen.ViewportRows,
-                workingDirectory: spec.WorkingDirectory,
-                environment: env,
-                arguments: spec.Arguments);
+            try
+            {
+                pty.Start(
+                    shell: spec.Executable,
+                    columns: _screen.Columns,
+                    rows: _screen.ViewportRows,
+                    workingDirectory: spec.WorkingDirectory,
+                    environment: env,
+                    arguments: spec.Arguments);
+            }
+            catch
+            {
+                _pty = null;
+                pty.Dispose();
+                throw;
+            }
         }
 
         TitleChanged?.Invoke(spec.DisplayName);
@@ -280,7 +289,9 @@ public sealed class TerminalEngineSession : IDisposable
     public void SendPaste(string text)
     {
         if (_disposed || string.IsNullOrEmpty(text)) return;
-        string normalized = text.Replace("\r\n", "\r").Replace("\n", "\r");
+        // Clipboard text is untrusted: an ESC or other control byte could end the bracketed paste early or act as a keystroke.
+        string normalized = string.Concat(
+            text.Replace("\r\n", "\r").Replace("\n", "\r").Where(c => c >= ' ' || c is '\t' or '\r'));
         bool bracketed;
         lock (_sync)
         {
@@ -305,14 +316,22 @@ public sealed class TerminalEngineSession : IDisposable
     {
         if (_disposed || data.IsEmpty) return;
         byte[] copy = data.ToArray();
-        try
+        IgnoreExitRace(() =>
         {
             _pty?.Write(copy, 0, copy.Length);
             _transport?.SendInput(copy);
-        }
-        catch
+        });
+    }
+
+    private static void IgnoreExitRace(Action action)
+    {
+        try
         {
-            // Transport may have exited concurrently.
+            action();
+        }
+        catch (Exception e) when (e is IOException or ObjectDisposedException)
+        {
+            // The transport may have exited or been disposed concurrently.
         }
     }
 
@@ -343,7 +362,7 @@ public sealed class TerminalEngineSession : IDisposable
 
         if (changed)
         {
-            try
+            IgnoreExitRace(() =>
             {
                 if (widthPx > 0 && heightPx > 0)
                 {
@@ -354,11 +373,7 @@ public sealed class TerminalEngineSession : IDisposable
                     _pty?.Resize(columns, rows);
                 }
                 _transport?.Resize(new TerminalSessionDimensions(columns, rows, widthPx, heightPx));
-            }
-            catch
-            {
-                // Ignore resize race on exit.
-            }
+            });
 
             ScreenChanged?.Invoke();
         }
@@ -526,10 +541,10 @@ public sealed class TerminalEngineSession : IDisposable
         if (_disposed) return;
         _disposed = true;
 
-        try { _pty?.Stop(); } catch { }
-        try { _pty?.Dispose(); } catch { }
-        try { _transport?.StopAsync().AsTask().GetAwaiter().GetResult(); } catch { }
-        try { _transport?.Dispose(); } catch { }
+        IgnoreExitRace(() => _pty?.Stop());
+        IgnoreExitRace(() => _pty?.Dispose());
+        IgnoreExitRace(() => _transport?.StopAsync().AsTask().GetAwaiter().GetResult());
+        IgnoreExitRace(() => _transport?.Dispose());
 
         lock (_sync)
         {
