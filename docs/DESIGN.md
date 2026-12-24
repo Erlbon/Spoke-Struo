@@ -1,7 +1,7 @@
 # Spoke-Struo: design and decisions
 
-Decided by Erlend on 11 and 12 Dec 2026 (Roda's `docs/ROADMAP.md`, section 3ah, cards 2750 to 2755; the measurements and
-his words are in Roda's `docs/code-room-dispatcher-handover.md`). Platform of everything measured: Windows 11 x64,
+Decided on 11 and 12 Dec 2026 (Roda's `docs/ROADMAP.md`, section 3ah, cards 2750 to 2755; the measurements and
+the background are in Roda's `docs/code-room-dispatcher-handover.md`). Platform of everything measured: Windows 11 x64,
 Windows PowerShell 5.1, Claude Code 2.1.303.
 
 ## Decisions
@@ -9,21 +9,21 @@ Windows PowerShell 5.1, Claude Code 2.1.303.
 | Card | Decision |
 |---|---|
 | 2750A | The dispatcher's code lives here, in Spoke-Struo: one repo for the Code room's engine, the dispatcher its first part. |
-| 2751A | The quota numbers come from what a program outside the Claude app can read, measured first. Answer (12 Dec, about 00:10): the strip shows the account the terminal `claude` command uses (Max), labelled "Claude Code CLI (Max)", filled from a status-line file, with the file's age shown. The Claude app's own account (Team) can be added later. |
+| 2751A | The quota numbers come from what a program outside the Claude app can read, measured first. Answer (12 Dec, about 00:10): the strip shows the account the terminal `claude` command uses, labelled "Claude Code CLI" with its plan, filled from a status-line file, with the file's age shown. The Claude app's own account can be added later. |
 | 2752B | A job may carry a quota limit ("do not start while the 5-hour limit is above 80%", or "wait for the reset"). A job without a limit starts as today. |
 | 2753A | Claude Code gets the first adapter. Other agents run as plain commands until they are installed and an adapter is asked for. |
-| 2754B | A real agent prompt job waits in the queue until Erlend presses Allow in the Code room. Scripts (a build check, a VM test) start on their own. |
+| 2754B | A real agent prompt job waits in the queue until the user presses Allow in the Code room. Scripts (a build check, a VM test) start on their own. |
 | 2755A | The scheduled task runs only while the user is logged on: no stored password, nothing runs at the sign-in screen. |
 | 2982B | Each job carries its own time limit (Roda's New job form: "Stop after", default 120 minutes; empty = never). A Claude Code job with none is stopped after 120 minutes, a script job is never stopped. |
 | 2983A | The dispatcher deletes finished jobs, their answers and logs after 30 days, and cuts `dispatcher.log` to its last 30 days. |
 | 2984C | A lost or failed job gets a "Run again" button in Roda's Jobs list; an agent prompt waits for Allow again. |
 | 2985A | The task is named "Spoke-Struo dispatcher" (was AgentDispatcherTest); `install.ps1` replaces the old one. |
 | 2986C | Roda's Jobs list has a "Start it" button (runs `install.ps1`, after a question) and, when it runs, a "Remove" button (`uninstall.ps1`). |
-| (13 Dec) | Gemini CLI is not used (Erlend: largely deprecated). The second tool is the Antigravity CLI, `agy`. |
+| (13 Dec) | Gemini CLI is not used (largely deprecated). The second tool is the Antigravity CLI, `agy`. |
 | 3004A | The Tool row of Roda's New job form is a drop-down (Claude Code CLI, Antigravity CLI (agy)); the Jobs list names the tool on each job; `enqueue-agy.ps1` queues one from the command line. |
-| 3005C | An agy job has a Mode (`auto`, `accept-edits`, `plan`) and an "approve everything" tick box (`--dangerously-skip-permissions`), marked dangerous. Erlend's note: an unattended mode without approve-everything is not unattended; decided 13 Dec 2026: Roda's form ticks it by default (ticked, it replaces the mode). `enqueue-agy.ps1` keeps it a switch, off unless given. |
+| 3005C | An agy job has a Mode (`auto`, `accept-edits`, `plan`) and an "approve everything" tick box (`--dangerously-skip-permissions`), marked dangerous. An unattended mode without approve-everything is not unattended; decided 13 Dec 2026: Roda's form ticks it by default (ticked, it replaces the mode). `enqueue-agy.ps1` keeps it a switch, off unless given. |
 | 3006A | agy's quota is read with `agy usage --json` while an agy job waits or runs (at most every 5 minutes), written as `quota\agy-gemini.json` and `quota\agy-claude.json`, shown in the strip, and usable in a job's quota limit. |
-| 3007A | Built against the real program: Erlend installed `agy` (1.5.30) and signed in; the shapes in `adapters/agy.ps1` were read from real runs. |
+| 3007A | Built against the real program: `agy` 1.5.30, signed in; the shapes in `adapters/agy.ps1` were read from real runs. |
 
 ## Rules that follow
 
@@ -42,12 +42,12 @@ Windows PowerShell 5.1, Claude Code 2.1.303.
   `used_percentage` and `resets_at` (Unix seconds); no per-model weekly figure. It runs only in an interactive terminal
   `claude` session: not in print mode (`claude -p`), and not in a Code-tab session. So the numbers are fresh only while
   such a session runs, and the strip must show their age.
-- The terminal `claude` and the Claude app were signed in to different accounts (Max and Team), with different numbers.
+- The terminal `claude` and the Claude app can be signed in to different accounts, with different numbers.
 - Reading usage with the OAuth token from the credentials file is not documented and handles a credential: not done.
 
 ## Not built
 
-- A dispatcher that is a program (not PowerShell every minute): Erlend chose on 13 Dec 2026 to keep the PowerShell scripts and finish them (cards 2982B, 2983A, 2985A below). Built 13 Dec 2026: a per-job time limit, deletion of finished jobs and logs after 30 days, an unreadable job file is moved to `done\` as failed instead of stopping the queue, the task is named `Spoke-Struo dispatcher`. Rerun and Start/Remove buttons (2984C, 2986C) are Roda's.
+- A dispatcher that is a program (not PowerShell every minute): decided on 13 Dec 2026: keep the PowerShell scripts and finish them (cards 2982B, 2983A, 2985A below). Built 13 Dec 2026: a per-job time limit, deletion of finished jobs and logs after 30 days, an unreadable job file is moved to `done\` as failed instead of stopping the queue, the task is named `Spoke-Struo dispatcher`. Rerun and Start/Remove buttons (2984C, 2986C) are Roda's.
 - Built 12 Dec 2026, run once with a real prompt (a Haiku "ok", see the adapter note): the Claude Code adapter (2753A), including the status-line file the
   quota strip reads, and the Allow gate in the dispatcher (the start of 2754B). See [ADAPTER-CLAUDE-CODE.md](ADAPTER-CLAUDE-CODE.md).
 - Built 12 Dec 2026: the data folder moved to `%USERPROFILE%\.spoke-struo\dispatcher` and `cancel-job.ps1` (for the queue panel, 2754B). The panel itself, in Roda's Code room, is Roda's.

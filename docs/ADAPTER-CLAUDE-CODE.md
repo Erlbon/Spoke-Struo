@@ -63,12 +63,11 @@ The **label** ("Claude Code CLI (Max)") comes from the plan, which `Get-ClaudePl
 only its `subscriptionType` field, at most once a day. The e-mail address and the organisation in that output are never
 read or kept. No plan found: the label is "Claude Code CLI".
 
-No per-model weekly figure on this route. The Claude app's own account (Team) is not covered here (Erlend's answer A to
-card 2751A).
+No per-model weekly figure on this route. The Claude app can use another account, which is not covered here.
 
 ## Verified with a real run
 
-On 12 Dec 2026 (Windows 11 x64, Claude Code 2.1.303, the terminal account, Max), with Erlend's yes: one job through
+On 12 Dec 2026 (Windows 11 x64, Claude Code 2.1.303, the terminal account): one job through
 `enqueue-claude.ps1`, `allow-job.ps1` and a dispatcher tick, prompt "Reply with the single word ok.", `-Model haiku
 -MaxTurns 1`. It ended in about 11 seconds with state `done`, exit code 0; `Read-ClaudeCodeResult` read the real output
 (a single JSON object with `result`, `is_error`, `session_id`, `total_cost_usd`, `num_turns`, `duration_ms`, `subtype`),
@@ -76,7 +75,7 @@ and `logs\<id>.result.txt` held "ok". The list price shown for the run was about
 tick launched by hand, not from Task Scheduler. The run leaves a normal Claude Code session in the user's history for its
 work folder (`--no-session-persistence` would avoid that; the adapter does not set it).
 
-**From Task Scheduler (12 Dec 2026, 20:26 to 20:29, with Erlend's yes):** `install.ps1` registered the task
+**From Task Scheduler (12 Dec 2026, 20:26 to 20:29):** `install.ps1` registered the task
 `AgentDispatcherTest`; one job (`-Name schedtest`, Haiku, one turn, same prompt) was queued and waited for Allow through the
 scheduler's first tick (heartbeat 20:27:32); after `allow-job.ps1` (20:27:42) the next tick started it (20:28:33), and it
 ended at 20:28:42 with state `done`, exit 0, answer "ok", cost about 0.0055 US dollars. The scheduled `claude` found its
