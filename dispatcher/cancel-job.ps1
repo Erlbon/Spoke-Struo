@@ -6,7 +6,7 @@ $ErrorActionPreference = 'Stop'
 $root = Get-DispatcherDataRoot
 $path = Join-Path (Join-Path $root 'queue') ($Id + '.json')
 if (-not (Test-Path -LiteralPath $path)) { throw ('no queued job ' + $Id + ' (a job that has started cannot be cancelled here)') }
-$now = Get-Date -Format 'yyyy-MM-dd HH:mm:ss'
+$now = Get-Stamp
 New-Item -ItemType Directory -Force -Path (Join-Path $root 'done') | Out-Null
 # Moved first: if the dispatcher started this job in the meantime the move fails and the job is not left in both folders.
 $donePath = Join-Path (Join-Path $root 'done') ($Id + '.json')
@@ -16,5 +16,5 @@ $job | Add-Member -NotePropertyName state -NotePropertyValue 'cancelled' -Force
 $job | Add-Member -NotePropertyName note -NotePropertyValue 'cancelled before it started' -Force
 $job | Add-Member -NotePropertyName endedAt -NotePropertyValue $now -Force
 Write-Job $job $donePath
-Add-Content -LiteralPath (Join-Path $root 'dispatcher.log') -Encoding ASCII -Value ('{0} CANCEL {1}' -f $now, $Id)
+Add-LogLine $root ('CANCEL ' + $Id)
 Write-Output ($Id + ' cancelled')

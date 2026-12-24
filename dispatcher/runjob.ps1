@@ -20,7 +20,8 @@ function ConvertTo-ArgString([string]$s) {
     return '"' + $t + '"'
 }
 
-$job = [IO.File]::ReadAllText($JobFile) | ConvertFrom-Json
+$null = Update-Job $JobFile @{ runnerPid = $PID }   # how the dispatcher sees that this job still runs
+$job = Read-Job $JobFile
 $outFile = Join-Path $root ('logs\' + $job.id + '.out.txt')
 $errFile = Join-Path $root ('logs\' + $job.id + '.err.txt')
 $inFile = Join-Path $root ('logs\' + $job.id + '.in.txt')
@@ -29,7 +30,9 @@ $exit = $null
 $note = ''
 $result = $null
 try {
-    $cmd = Get-Command $job.action.command -ErrorAction SilentlyContinue | Select-Object -First 1
+    # Programs only (.exe, .cmd). Without -CommandType, PowerShell's own aliases and the .ps1 that npm puts beside claude.cmd come
+    # first, and Windows cannot start those.
+    $cmd = Get-Command $job.action.command -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     $program = if ($cmd) { $cmd.Source } elseif ($job.agent -eq 'agy' -and $job.action.command -eq 'agy') { Get-AgyPath } else { $null }
     if (-not $program) { throw ('command not found: ' + $job.action.command) }
     $sp = @{
@@ -84,8 +87,8 @@ $job | Add-Member -NotePropertyName state -NotePropertyValue $state -Force
 $job | Add-Member -NotePropertyName exitCode -NotePropertyValue $exit -Force
 $job | Add-Member -NotePropertyName note -NotePropertyValue $note -Force
 if ($result) { $job | Add-Member -NotePropertyName result -NotePropertyValue $result -Force }
-$job | Add-Member -NotePropertyName endedAt -NotePropertyValue (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') -Force
+$job | Add-Member -NotePropertyName endedAt -NotePropertyValue (Get-Stamp) -Force
 $donePath = Join-Path $root ('done\' + (Split-Path -Leaf $JobFile))
-[IO.File]::WriteAllText($donePath, ($job | ConvertTo-Json -Depth 6), $utf8)
+Write-Job $job $donePath
 Remove-Item -LiteralPath $JobFile -Force -ErrorAction SilentlyContinue
-Add-Content -LiteralPath (Join-Path $root 'dispatcher.log') -Encoding ASCII -Value ('{0} END {1} state {2} exit {3} {4}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $job.id, $state, $exit, $note)
+Add-LogLine $root ('END {0} state {1} exit {2} {3}' -f $job.id, $state, $exit, $note)

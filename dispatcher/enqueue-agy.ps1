@@ -9,7 +9,7 @@
 # -MaxFiveHourPercent). -QuotaGroup says which of agy's quotas they read: Gemini (default) or Claude (the Claude and GPT models;
 # pick it when -Model names a claude-* model). Without -Model, agy uses its own default model: assumed to be a Gemini model.
 # Time limit: -TimeLimitMinutes 90 stops the job after 90 minutes; 0 = never. Without it a prompt is stopped after 120.
-# ASCII only (Windows PowerShell 5.1 reads BOM-less files as ANSI); the job file itself is UTF-8, so the prompt may hold any letters.
+# The job file is UTF-8, so the prompt may hold any letters.
 param(
     [Parameter(Mandatory = $true)][string]$Name,
     [Parameter(Mandatory = $true)][string]$Prompt,

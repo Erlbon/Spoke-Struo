@@ -1,6 +1,6 @@
 name: Test
 
-# Every pull request and every push to main: build, test and open the window on Windows. It publishes nothing.
+# Every pull request and every push to main: test the scripts, build, test and open the window on Windows. It publishes nothing.
 on:
   pull_request:
   push:
@@ -10,6 +10,31 @@ permissions:
   contents: read
 
 jobs:
+  # The background scripts, in PowerShell 7, with stand-ins for the AI tools.
+  dispatcher:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test the scripts
+        shell: pwsh
+        run: |
+          "PowerShell $($PSVersionTable.PSVersion)"
+          ./dispatcher/tests/adapter-tests.ps1
+
+  scheduled-task:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run a job through Task Scheduler
+        shell: pwsh
+        run: ./dispatcher/tests/task-test.ps1
+
   test:
     runs-on: windows-latest
     timeout-minutes: 20
