@@ -109,15 +109,15 @@ try {
     Check (-not (Read-AgyResult -Text '').ok) 'agy: no output is not an answer'
 
     $usage = '{"conversation_id":"","status":"SUCCESS","response":"","command":{"name":"usage","data":{"groups":[' +
-        '{"name":"Gemini Models","buckets":[{"id":"gemini-weekly","window":"weekly","remaining_fraction":0.16,"reset_time":"2026-12-19T19:02:42Z"},{"id":"gemini-5h","window":"5h","remaining_fraction":0.55,"reset_time":"2026-12-13T19:41:18Z"}]},' +
-        '{"name":"Claude and GPT models","buckets":[{"id":"3p-weekly","window":"weekly","remaining_fraction":0.5,"reset_time":"2026-12-20T10:52:34Z"},{"id":"3p-5h","window":"5h","remaining_fraction":1}]}]}}}'
+        '{"name":"Gemini Models","buckets":[{"id":"gemini-weekly","window":"weekly","remaining_fraction":0.16,"reset_time":"2099-12-19T19:02:42Z"},{"id":"gemini-5h","window":"5h","remaining_fraction":0.55,"reset_time":"2099-12-13T19:41:18Z"}]},' +
+        '{"name":"Claude and GPT models","buckets":[{"id":"3p-weekly","window":"weekly","remaining_fraction":0.5,"reset_time":"2099-12-20T10:52:34Z"},{"id":"3p-5h","window":"5h","remaining_fraction":1}]}]}}}'
     $uq = ConvertFrom-AgyUsage -Json $usage
     $gem = $uq | Where-Object { $_.source -eq 'agy-gemini' }
     $cla = $uq | Where-Object { $_.source -eq 'agy-claude' }
     Check ($uq.Count -eq 2 -and $gem.sevenDay.usedPercent -eq 84 -and $gem.fiveHour.usedPercent -eq 45) 'agy quota: what is left becomes what is used'
-    Check (([datetimeoffset]::Parse($gem.fiveHour.resetsAt, $inv)).UtcDateTime -eq [datetime]::Parse('2026-12-13T19:41:18Z').ToUniversalTime()) 'agy quota: the reset time is kept'
+    Check (([datetimeoffset]::Parse($gem.fiveHour.resetsAt, $inv)).UtcDateTime -eq [datetime]::Parse('2099-12-13T19:41:18Z').ToUniversalTime()) 'agy quota: the reset time is kept'
     Check ($cla.fiveHour.usedPercent -eq 0 -and $null -eq $cla.fiveHour.resetsAt -and $cla.sevenDay.usedPercent -eq 50) 'agy quota: a window with no reset time is kept without one'
-    $badReset = $usage.Replace('2026-12-13T19:41:18Z', 'not a time')
+    $badReset = $usage.Replace('2099-12-13T19:41:18Z', 'not a time')
     $bq = ConvertFrom-AgyUsage -Json $badReset
     Check ($null -eq ($bq | Where-Object { $_.source -eq 'agy-gemini' }).fiveHour.resetsAt -and ($bq | Where-Object { $_.source -eq 'agy-gemini' }).fiveHour.usedPercent -eq 45) 'agy quota: an unreadable reset time is kept as none, not an error'
     Check ($null -eq (ConvertFrom-AgyUsage -Json 'garbage') -and $null -eq (ConvertFrom-AgyUsage -Json '{"command":{"data":{"groups":[]}}}')) 'agy quota: garbage or no groups gives nothing'
@@ -485,7 +485,7 @@ $out.Flush()
     # An AI job whose file does not say needsAllow waits for Allow all the same.
     $idX = '20260104-000000-noflag'
     Add-RawJob 'queue' ([ordered]@{ id = $idX; agent = 'claude-code'; createdAt = 'x'; condition = $null; action = $exit0 })
-    $rawPath = & $psExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $scripts 'enqueue.ps1') -Name 'my claude' -Command claude -JobArgs '-p'
+    $rawPath = & (Join-Path $scripts 'enqueue.ps1') -Name 'my claude' -Command claude -JobArgs '-p'
     $rj = Read-Job ([string]$rawPath)
     Check ($rj.needsAllow -eq $true -and $rj.id -like '*-my-claude') 'enqueue: a claude command needs Allow, and the name becomes one that Roda can show'
     Run-Tick
