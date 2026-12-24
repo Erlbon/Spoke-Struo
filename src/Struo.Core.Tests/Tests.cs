@@ -130,7 +130,7 @@ namespace Struo.Core.Tests
         {
             string link = Feedback.Link();
             Assert.StartsWith("https://github.com/Erlbon/Spoke-Struo/issues/new?body=", link);
-            string body = Uri.UnescapeDataString(link);
+            string body = Uri.UnescapeDataString(link.Substring(link.IndexOf("?body=") + "?body=".Length));
             Assert.Contains($"Struo: {Feedback.Version}", body);
             Assert.DoesNotContain(Environment.MachineName, body, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain(Environment.UserName, body, StringComparison.OrdinalIgnoreCase);
