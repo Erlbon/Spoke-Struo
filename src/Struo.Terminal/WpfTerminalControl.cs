@@ -32,6 +32,7 @@ public sealed class WpfTerminalControl : FrameworkElement, IDisposable
     private TerminalViewportSnapshot? _snapshot;
     private int _renderScheduled;
     private bool _disposed;
+    private readonly WheelSteps _wheel = new();
 
     // Mouse selection state (viewport cell coordinates)
     private bool _selecting;
@@ -213,7 +214,7 @@ public sealed class WpfTerminalControl : FrameworkElement, IDisposable
                 TerminalSnapshotCell cell = row[c];
                 if (cell.IsWideContinuation) continue;
 
-                int spanCols = cell.IsWideSpacerHead ? 2 : 1;
+                int spanCols = cell.IsWide ? 2 : 1;
                 double x = padX + c * _cellWidth;
                 double w = _cellWidth * spanCols;
 
@@ -404,12 +405,9 @@ public sealed class WpfTerminalControl : FrameworkElement, IDisposable
     protected override void OnMouseWheel(MouseWheelEventArgs e)
     {
         base.OnMouseWheel(e);
-        int lines = (e.Delta / 120) * 3;
-        if (lines != 0)
-        {
-            _session.ScrollBy(lines);
-            e.Handled = true;
-        }
+        int lines = _wheel.Lines(e.Delta);
+        if (lines != 0) _session.ScrollBy(lines);
+        e.Handled = true;
     }
 
     private (int Col, int Row) HitTestCell(Point p)
