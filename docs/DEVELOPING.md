@@ -82,9 +82,21 @@ line must also run in Windows PowerShell 5.1: Roda and older settings start them
 
 `dispatcher\tests\task-test.ps1` runs a job through the real scheduled task. It runs only on GitHub.
 
-GitHub tests the scripts, builds, tests and opens the window on Windows for each pull request (`.github/workflows/test.yml`). It publishes nothing.
+GitHub tests the scripts, builds, tests and opens the window on Windows for each pull request (`.github/workflows/release.yml`).
 
 The other scripts in `dispatcher\tests` were made for measurements. They are not part of the tests.
+
+## Release
+
+`pack.ps1` makes the files of a release: the window, without the background scripts. GitHub does this for each pull request, and
+opens the packed window. To release a new version, in one pull request:
+
+1. Change the version in `Directory.Build.props`.
+2. Write the release notes in `RELEASE-NOTES.md`, and name the version there.
+
+Merge the pull request when its checks pass. GitHub then publishes the release.
+
+## Icons
 
 The two icons are drawn by scripts:
 
