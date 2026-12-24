@@ -37,29 +37,29 @@ public sealed class TerminalWorkspaceView : DockPanel
         var toolbar = new WrapPanel { Margin = new Thickness(8, 6, 8, 6), VerticalAlignment = VerticalAlignment.Center };
 
         toolbar.Children.Add(MakeButton("Claude Code", () => AddPane(StruoTerminalPreset.ClaudeCode),
-            "Open Claude Code in a terminal. It also keeps the usage limits that Roda shows up to date."));
+            Texts.Of("Open Claude Code in a terminal. It also keeps the usage limits that Roda shows up to date.")));
         toolbar.Children.Add(MakeButton("agy", () => AddPane(StruoTerminalPreset.AntigravityCli),
-            "Open the Antigravity CLI (agy) in a terminal"));
+            Texts.Of("Open the Antigravity CLI (agy) in a terminal")));
         toolbar.Children.Add(MakeButton("PowerShell", () => AddPane(StruoTerminalPreset.PowerShell),
-            "Open PowerShell in a terminal"));
+            Texts.Of("Open PowerShell in a terminal")));
 
         toolbar.Children.Add(MakeSeparator());
-        toolbar.Children.Add(MakeButton("Split right", () => SetSplitOrientation(vertical: true),
-            "Show the open terminals side by side"));
-        toolbar.Children.Add(MakeButton("Split down", () => SetSplitOrientation(vertical: false),
-            "Show the open terminals one above the other"));
-        toolbar.Children.Add(MakeButton("Close pane", CloseActivePane, "Close the chosen terminal"));
+        toolbar.Children.Add(MakeButton(Texts.Of("Split right"), () => SetSplitOrientation(vertical: true),
+            Texts.Of("Show the open terminals side by side")));
+        toolbar.Children.Add(MakeButton(Texts.Of("Split down"), () => SetSplitOrientation(vertical: false),
+            Texts.Of("Show the open terminals one above the other")));
+        toolbar.Children.Add(MakeButton(Texts.Of("Close pane"), CloseActivePane, Texts.Of("Close the chosen terminal")));
 
         toolbar.Children.Add(MakeSeparator());
-        toolbar.Children.Add(MakeButton("Copy", () => _activePane?.Control.CopySelection(), "Copy the selected text (Ctrl+Shift+C)"));
-        toolbar.Children.Add(MakeButton("Paste", () => _activePane?.Control.PasteClipboard(), "Paste into the chosen terminal (Ctrl+Shift+V)"));
-        toolbar.Children.Add(MakeButton("A-", () => AdjustFontSize(-1.0), "Smaller text"));
-        toolbar.Children.Add(MakeButton("A+", () => AdjustFontSize(1.0), "Larger text"));
+        toolbar.Children.Add(MakeButton(Texts.Of("Copy"), () => _activePane?.Control.CopySelection(), Texts.Of("Copy the selected text (Ctrl+Shift+C)")));
+        toolbar.Children.Add(MakeButton(Texts.Of("Paste"), () => _activePane?.Control.PasteClipboard(), Texts.Of("Paste into the chosen terminal (Ctrl+Shift+V)")));
+        toolbar.Children.Add(MakeButton("A-", () => AdjustFontSize(-1.0), Texts.Of("Smaller text")));
+        toolbar.Children.Add(MakeButton("A+", () => AdjustFontSize(1.0), Texts.Of("Larger text")));
 
         toolbar.Children.Add(MakeSeparator());
         toolbar.Children.Add(new TextBlock
         {
-            Text = "Folder:",
+            Text = Texts.Of("Folder:"),
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(4, 0, 4, 0),
             Opacity = 0.8,
@@ -70,7 +70,7 @@ public sealed class TerminalWorkspaceView : DockPanel
             Width = 220,
             VerticalContentAlignment = VerticalAlignment.Center,
             Padding = new Thickness(6, 2, 6, 2),
-            ToolTip = "The folder that new terminals start in",
+            ToolTip = Texts.Of("The folder that new terminals start in"),
         };
         _workdirBox.LostFocus += (_, _) => PersistWorkingDirectory();
         _workdirBox.KeyDown += (_, e) =>
@@ -120,7 +120,7 @@ public sealed class TerminalWorkspaceView : DockPanel
         }
         else
         {
-            _host.Status("Folder not found: " + raw);
+            _host.Status(Texts.Of("Folder not found: {0}", raw));
             _workdirBox.Text = _settings.WorkingDirectory;
         }
     }
@@ -164,7 +164,7 @@ public sealed class TerminalWorkspaceView : DockPanel
         {
             p.SetActive(ReferenceEquals(p, pane));
         }
-        _host.Status($"Terminal: {pane.Title}");
+        _host.Status(Texts.Of("Terminal: {0}", pane.Title));
     }
 
     private void CloseActivePane()
@@ -180,8 +180,8 @@ public sealed class TerminalWorkspaceView : DockPanel
         if (pane.IsRunning)
         {
             MessageBoxResult answer = MessageBox.Show(
-                $"{pane.Title} is still running. If you close it, the program ends, and you can lose unsaved work.",
-                "Close pane",
+                Texts.Of("{0} is still running. If you close it, the program ends, and you can lose unsaved work.", pane.Title),
+                Texts.Of("Close pane"),
                 MessageBoxButton.OKCancel,
                 MessageBoxImage.Warning,
                 MessageBoxResult.Cancel);
@@ -198,7 +198,7 @@ public sealed class TerminalWorkspaceView : DockPanel
         else
         {
             _activePane = null;
-            _host.Status("No terminal is open.");
+            _host.Status(Texts.Of("No terminal is open."));
         }
 
         RebuildLayout();
@@ -214,7 +214,7 @@ public sealed class TerminalWorkspaceView : DockPanel
         {
             _paneContainer.Children.Add(new TextBlock
             {
-                Text = "To open a terminal, choose Claude Code, agy or PowerShell above.",
+                Text = Texts.Of("To open a terminal, choose Claude Code, agy or PowerShell above."),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
                 Opacity = 0.7,
@@ -358,7 +358,7 @@ public sealed class TerminalWorkspaceView : DockPanel
 
             _restartBtn = new Button
             {
-                Content = "Restart",
+                Content = Texts.Of("Restart"),
                 Padding = new Thickness(6, 1, 6, 1),
                 Margin = new Thickness(0, 0, 4, 0),
                 FontSize = 11,
@@ -373,7 +373,7 @@ public sealed class TerminalWorkspaceView : DockPanel
                 Padding = new Thickness(6, 0, 6, 1),
                 FontSize = 12,
                 Focusable = false,
-                ToolTip = "Close pane",
+                ToolTip = Texts.Of("Close pane"),
             };
             closeBtn.Click += (_, _) => _onClose(this);
 
@@ -423,14 +423,14 @@ public sealed class TerminalWorkspaceView : DockPanel
                 _session.StartPty(_spec);
                 _dot.Fill = new SolidColorBrush(Color.FromRgb(0x4E, 0xBA, 0x7D));
                 _restartBtn.Visibility = Visibility.Collapsed;
-                _onStatus($"Started {_spec.DisplayName}");
+                _onStatus(Texts.Of("Started {0}", _spec.DisplayName));
             }
             catch (Exception ex)
             {
                 _dot.Fill = new SolidColorBrush(Color.FromRgb(0xE8, 0xA3, 0x3D));
                 _restartBtn.Visibility = Visibility.Visible;
-                _session.FeedOutputText($"\r\nCould not start '{_spec.Executable}': {ex.Message}\r\n");
-                _onStatus($"Could not start {_spec.DisplayName}: {ex.Message}");
+                _session.FeedOutputText("\r\n" + Texts.Of("Could not start {0}: {1}", _spec.Executable, ex.Message) + "\r\n");
+                _onStatus(Texts.Of("Could not start {0}: {1}", _spec.DisplayName, ex.Message));
             }
         }
 
@@ -468,7 +468,7 @@ public sealed class TerminalWorkspaceView : DockPanel
                 {
                     _dot.Fill = new SolidColorBrush(Color.FromRgb(0xE8, 0xA3, 0x3D));
                     _restartBtn.Visibility = Visibility.Visible;
-                    _onStatus($"{_spec.DisplayName} exited ({code})");
+                    _onStatus(Texts.Of("{0} exited ({1})", _spec.DisplayName, code));
                 });
             };
             return s;

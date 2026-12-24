@@ -12,7 +12,7 @@ public sealed class TerminalSettings
 public sealed class TerminalModule : IStruoModule
 {
     public string Id => "terminal";
-    public string Title => "Terminal";
+    public string Title => Texts.Of("Terminal");
 
     public object CreateView(IStruoHost host) => new TerminalWorkspaceView(host);
 }

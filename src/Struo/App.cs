@@ -71,9 +71,9 @@ namespace Struo
             }
             Topmost = place.OnTop;
 
-            var onTop = new CheckBox { Content = "Keep on top", IsChecked = Topmost, Margin = new Thickness(0, 0, 12, 4) };
+            var onTop = new CheckBox { Content = Texts.Of("Keep on top"), IsChecked = Topmost, Margin = new Thickness(0, 0, 12, 4) };
             onTop.Click += (s, e) => Topmost = onTop.IsChecked == true;
-            var about = new Button { Content = "About", Margin = new Thickness(0, 0, 8, 4), Padding = new Thickness(10, 3, 10, 3) };
+            var about = new Button { Content = Texts.Of("About"), Margin = new Thickness(0, 0, 8, 4), Padding = new Thickness(10, 3, 10, 3) };
             about.Click += (s, e) => AboutWindow.ShowFor(this, Status);
             var bottom = new DockPanel();
             DockPanel.SetDock(onTop, Dock.Right);

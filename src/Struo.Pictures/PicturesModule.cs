@@ -10,7 +10,7 @@ namespace Struo.Pictures
     public sealed class PicturesModule : IStruoModule
     {
         public string Id => "pictures";
-        public string Title => "Pictures";
+        public string Title => Texts.Of("Pictures");
         public object CreateView(IStruoHost host) => new PicturesView(host, Id);
     }
 

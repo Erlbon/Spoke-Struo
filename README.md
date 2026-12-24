@@ -26,6 +26,8 @@ Struo watches these folders:
 
 You can also drag a picture onto a terminal. This types its path.
 
+The window is in Norwegian when Windows is in Norwegian. In all other languages it is in English.
+
 ## Terminal
 
 Open Claude Code, the Antigravity CLI (`agy`) or PowerShell in a terminal, side by side or one above the other. You must install Claude Code and `agy` yourself.
