@@ -18,6 +18,13 @@ Why it is made this way: [DESIGN.md](DESIGN.md). What was measured with each AI 
 Each tab is a module (`IStruoModule` in `src/Struo.Core/Module.cs`). To add one, put it in the list in `src/Struo/App.cs`.
 Each module has its own section in `settings.json`.
 
+## The language
+
+The code writes each text in English: `Texts.Of("New picture: {0}", name)`. `src/Struo.Core/Texts.cs` holds the Norwegian.
+A test fails if a text has no Norwegian, or if a line there is not used.
+
+The window follows the display language of Windows. The variable `STRUO_LANGUAGE` (`nb` or `en`) replaces it.
+
 ## The dispatcher
 
 The dispatcher runs jobs. A job is a condition (a time, a file that appears, a process that ends, or none) and a command line.
@@ -66,7 +73,10 @@ You need the .NET 10 SDK and Windows.
 dotnet publish src\Struo -c Release -o publish     # then run publish\Struo.exe
 dotnet test src\Struo.Core.Tests
 .\dispatcher\tests\adapter-tests.ps1               # the scripts, with stand-ins for claude and agy
+.\tests\Start-Window.ps1 -Exe publish\Struo.exe -Pictures pictures   # opens the window in Norwegian and takes pictures
 ```
+
+GitHub builds, tests and opens the window on Windows for each pull request (`.github/workflows/test.yml`). It publishes nothing.
 
 The other scripts in `dispatcher\tests` were made for measurements. They are not part of the tests.
 

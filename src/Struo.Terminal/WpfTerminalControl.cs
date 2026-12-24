@@ -12,6 +12,7 @@ using System.Windows.Threading;
 using Roda.TerminalCore;
 using RoyalTerminal.Avalonia.Rendering;
 using RoyalTerminal.Terminal;
+using Struo.Core;
 
 namespace Struo.Terminal;
 
@@ -91,7 +92,7 @@ public sealed class WpfTerminalControl : FrameworkElement, IDisposable
         if (!string.IsNullOrEmpty(text))
         {
             try { Clipboard.SetText(text); }
-            catch (COMException) { StatusMessage?.Invoke("Could not copy: the clipboard is busy."); }
+            catch (COMException) { StatusMessage?.Invoke(Texts.Of("Could not copy: the clipboard is busy.")); }
         }
     }
 
@@ -104,7 +105,7 @@ public sealed class WpfTerminalControl : FrameworkElement, IDisposable
         }
         catch (COMException)
         {
-            StatusMessage?.Invoke("Could not paste: the clipboard is busy.");
+            StatusMessage?.Invoke(Texts.Of("Could not paste: the clipboard is busy."));
             return;
         }
 

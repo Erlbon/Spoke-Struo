@@ -30,7 +30,7 @@ namespace Struo.Pictures
         {
             public Picture Picture;
             public readonly Image Thumb = new Image { Width = 150, Height = 112, Stretch = Stretch.Uniform };
-            public readonly TextBlock Note = new TextBlock { Text = "No preview", Opacity = 0.6, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
+            public readonly TextBlock Note = new TextBlock { Text = Texts.Of("No preview"), Opacity = 0.6, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
             public readonly TextBlock Name1 = new TextBlock { Width = 150, TextTrimming = TextTrimming.CharacterEllipsis, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 4, 0, 0), FontSize = 12 };
 
             public Tile()
@@ -73,15 +73,15 @@ namespace Struo.Pictures
 
         private UIElement Build()
         {
-            var ask = Button("Copy request", "Copies a request for a new picture; paste it into any AI", CopyRequest);
-            var hint = new TextBlock { Text = "Describe a new picture, or a change to the chosen one...", Opacity = 0.55, IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 0) };
+            var ask = Button(Texts.Of("Copy request"), Texts.Of("Copies a request for a new picture; paste it into any AI"), CopyRequest);
+            var hint = new TextBlock { Text = Texts.Of("Describe a new picture, or a change to the chosen one..."), Opacity = 0.55, IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 0) };
             _words.TextChanged += (s, e) => hint.Visibility = _words.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
             _words.KeyDown += (s, e) => { if (e.Key == Key.Enter) CopyRequest(); };
             var box = new Grid();
             box.Children.Add(_words);
             box.Children.Add(hint);
             Button folders = null;
-            folders = Button("Folders ▾", "The folders Struo watches", () => FoldersMenu(folders));
+            folders = Button(Texts.Of("Folders ▾"), Texts.Of("The folders Struo watches"), () => FoldersMenu(folders));
             var top = new DockPanel { Margin = new Thickness(10, 10, 8, 8) };
             DockPanel.SetDock(folders, Dock.Right);
             DockPanel.SetDock(ask, Dock.Right);
@@ -100,12 +100,12 @@ namespace Struo.Pictures
             _large.MouseMove += (s, e) => Drag(e, Selected?.Picture);
 
             void Add(string text, string tip, Action act) => _buttons.Children.Add(Button(text, tip, act));
-            Add("Edit", "Copies a request to change this picture, with the words in the box; paste it into any AI", () => CopyChange(true));
-            Add("Variation", "Copies a request for another version of this picture; paste it into any AI", () => CopyChange(false));
-            Add("Use in project", "Copies the picture file into your project folder (chosen under Folders)", UseInProject);
-            Add("Copy picture", "Copies the picture itself", CopyPicture);
-            Add("Copy path", "Copies the file's path, for an AI in a console", () => { if (Selected is Tile t) Copy($"\"{t.Picture.Path}\"", "Path copied."); });
-            Add("Show in folder", "Opens the folder in File Explorer", () => { if (Selected is Tile t) Run(() => Process.Start("explorer.exe", $"/select,\"{t.Picture.Path}\"")); });
+            Add(Texts.Of("Edit"), Texts.Of("Copies a request to change this picture, with the words in the box; paste it into any AI"), () => CopyChange(true));
+            Add(Texts.Of("Variation"), Texts.Of("Copies a request for another version of this picture; paste it into any AI"), () => CopyChange(false));
+            Add(Texts.Of("Use in project"), Texts.Of("Copies the picture file into your project folder (chosen under Folders)"), UseInProject);
+            Add(Texts.Of("Copy picture"), Texts.Of("Copies the picture itself"), CopyPicture);
+            Add(Texts.Of("Copy path"), Texts.Of("Copies the file's path, for an AI in a console"), () => { if (Selected is Tile t) Copy($"\"{t.Picture.Path}\"", Texts.Of("Path copied.")); });
+            Add(Texts.Of("Show in folder"), Texts.Of("Opens the folder in File Explorer"), () => { if (Selected is Tile t) Run(() => Process.Start("explorer.exe", $"/select,\"{t.Picture.Path}\"")); });
 
             var right = new DockPanel { Background = Brushes.Transparent };
             DockPanel.SetDock(_buttons, Dock.Bottom);
@@ -161,14 +161,15 @@ namespace Struo.Pictures
             _list.Items.Clear();
             string problem = null;
             try { Directory.CreateDirectory(_settings.Inbox); }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { problem = $"Cannot make {_settings.Inbox}: {ex.Message}"; }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { problem = Texts.Of("Cannot make {0}: {1}", _settings.Inbox, ex.Message); }
             DateTime started = DateTime.UtcNow;
             var folders = new[] { new WatchedFolder { Path = _settings.Inbox, Subfolders = true } }.Concat(_settings.Folders);
             _watcher = new PictureWatcher(folders);
             _watcher.Found += p => Dispatcher.BeginInvoke(() => { if (mine == _generation) Put(p, p.WhenUtc >= started); });
             _watcher.Gone += p => Dispatcher.BeginInvoke(() => { if (mine == _generation) Forget(p); });
             _watcher.Start();
-            _host.Status(problem ?? $"Watching {_settings.Inbox}" + (_settings.Folders.Count == 0 ? "" : $" and {_settings.Folders.Count} more"));
+            _host.Status(problem ?? (_settings.Folders.Count == 0 ? Texts.Of("Watching {0}", _settings.Inbox)
+                : Texts.Of("Watching {0} and {1} more", _settings.Inbox, _settings.Folders.Count)));
         }
 
         private void Put(Picture p, bool isNew)
@@ -186,7 +187,7 @@ namespace Struo.Pictures
             while (_list.Items.Count > MostShown) Forget(((Tile)_list.Items[_list.Items.Count - 1]).Picture.Path);
             if (follow) { _list.SelectedIndex = 0; _list.ScrollIntoView(_list.Items[0]); }
             else if (replacedSelected) _list.SelectedItem = tile;
-            if (isNew) _host.Status($"New picture: {Path.GetFileName(p.Path)}");
+            if (isNew) _host.Status(Texts.Of("New picture: {0}", Path.GetFileName(p.Path)));
             _ = LoadThumb(tile);
         }
 
@@ -249,14 +250,14 @@ namespace Struo.Pictures
             _info.Text = "";
             if (t == null)
             {
-                _empty.Text = $"No pictures yet.\n\nAsk any AI to save a picture in\n{_settings.Inbox}\nand it shows up here. Pictures you download show up too.";
+                _empty.Text = Texts.Of("No pictures yet.\n\nAsk any AI to save a picture in\n{0}\nand it shows up here. Pictures you download show up too.", _settings.Inbox);
                 return;
             }
             _empty.Text = "";
             BitmapSource b = await Decode(t.Picture.Path, 2400);
             if (mine != _shown) return;
             _large.Source = b;
-            if (b == null) _empty.Text = "Windows cannot show this picture. Try to open it in another program.";
+            if (b == null) _empty.Text = Texts.Of("Windows cannot show this picture. Try to open it in another program.");
             _info.Text = $"{Path.GetFileName(t.Picture.Path)}  ·  {t.Picture.WhenUtc.ToLocalTime():g}  ·  {Math.Max(1, t.Picture.Size / 1024):N0} KB";
             _info.ToolTip = t.Picture.Path;
         }
@@ -265,15 +266,15 @@ namespace Struo.Pictures
 
         private void CopyRequest()
         {
-            if (Words("Describe the picture first.")) Copy(PictureFiles.AskFor(_words.Text, _settings.Inbox), "Request copied. Paste it into any AI.");
+            if (Words(Texts.Of("Describe the picture first."))) Copy(PictureFiles.AskFor(_words.Text, _settings.Inbox), Texts.Of("Request copied. Paste it into any AI."));
         }
 
         private void CopyChange(bool edit)
         {
             if (!(Selected is Tile t)) return;
-            if (edit && !Words("Write what to change in the box first, then press Edit.")) return;
+            if (edit && !Words(Texts.Of("Write what to change in the box first, then press Edit."))) return;
             Copy(edit ? PictureFiles.AskToEdit(t.Picture.Path, _words.Text, _settings.Inbox)
-                      : PictureFiles.AskToVary(t.Picture.Path, _words.Text, _settings.Inbox), "Request copied. Paste it into any AI.");
+                      : PictureFiles.AskToVary(t.Picture.Path, _words.Text, _settings.Inbox), Texts.Of("Request copied. Paste it into any AI."));
         }
 
         private bool Words(string ifNone)
@@ -298,7 +299,7 @@ namespace Struo.Pictures
                 full.UriSource = new Uri(t.Picture.Path);
                 full.EndInit();
                 Clipboard.SetImage(full);
-                _host.Status("Picture copied.");
+                _host.Status(Texts.Of("Picture copied."));
             });
         }
 
@@ -310,17 +311,17 @@ namespace Struo.Pictures
             {
                 string to = PictureFiles.FreeName(_settings.Project, Path.GetFileName(t.Picture.Path), File.Exists);
                 File.Copy(t.Picture.Path, to);
-                _host.Status($"Copied to {to}");
+                _host.Status(Texts.Of("Copied to {0}", to));
             });
         }
 
         private bool PickProject()
         {
-            var d = new OpenFolderDialog { Title = "Copy pictures to this project folder" };
+            var d = new OpenFolderDialog { Title = Texts.Of("Copy pictures to this project folder") };
             if (d.ShowDialog(Window.GetWindow(this)) != true) return false;
             _settings.Project = d.FolderName;
             Save();
-            _host.Status($"Project folder: {d.FolderName}");
+            _host.Status(Texts.Of("Project folder: {0}", d.FolderName));
             return true;
         }
 
@@ -351,24 +352,24 @@ namespace Struo.Pictures
                 if (act != null) i.Click += (s, e) => act();
                 return i;
             }
-            menu.Items.Add(Item("Open " + _settings.Inbox, () => Run(() => { Directory.CreateDirectory(_settings.Inbox); Process.Start("explorer.exe", $"\"{_settings.Inbox}\""); })));
+            menu.Items.Add(Item(Texts.Of("Open {0}", _settings.Inbox), () => Run(() => { Directory.CreateDirectory(_settings.Inbox); Process.Start("explorer.exe", $"\"{_settings.Inbox}\""); })));
             foreach (WatchedFolder f in _settings.Folders.ToList())
             {
-                MenuItem sub = Item(f.Path + (f.OnlyAfterUtc != null ? "  (new pictures only)" : f.Subfolders ? "  (with subfolders)" : ""), null);
-                sub.Items.Add(Item("Stop watching", () => { _settings.Folders.Remove(f); Save(); Watch(); }));
+                MenuItem sub = Item(f.OnlyAfterUtc != null ? Texts.Of("{0}  (new pictures only)", f.Path) : f.Subfolders ? Texts.Of("{0}  (with subfolders)", f.Path) : f.Path, null);
+                sub.Items.Add(Item(Texts.Of("Stop watching"), () => { _settings.Folders.Remove(f); Save(); Watch(); }));
                 menu.Items.Add(sub);
             }
             menu.Items.Add(new Separator());
-            menu.Items.Add(Item("Watch another folder...", () =>
+            menu.Items.Add(Item(Texts.Of("Watch another folder..."), () =>
             {
-                var d = new OpenFolderDialog { Title = "Watch this folder and its subfolders for pictures" };
+                var d = new OpenFolderDialog { Title = Texts.Of("Watch this folder and its subfolders for pictures") };
                 if (d.ShowDialog(Window.GetWindow(this)) != true) return;
                 if (_settings.Folders.Any(x => string.Equals(x.Path, d.FolderName, StringComparison.OrdinalIgnoreCase))) return;
                 _settings.Folders.Add(new WatchedFolder { Path = d.FolderName, Subfolders = true });
                 Save();
                 Watch();
             }));
-            menu.Items.Add(Item(string.IsNullOrEmpty(_settings.Project) ? "Choose project folder..." : $"Project folder: {_settings.Project}...", () => PickProject()));
+            menu.Items.Add(Item(string.IsNullOrEmpty(_settings.Project) ? Texts.Of("Choose project folder...") : Texts.Of("Project folder: {0}...", _settings.Project), () => PickProject()));
             menu.IsOpen = true;
         }
 
@@ -379,7 +380,7 @@ namespace Struo.Pictures
         {
             try { act(); }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ExternalException
-                || ex is NotSupportedException || ex is InvalidOperationException) { _host.Status("Something went wrong: " + ex.Message); }
+                || ex is NotSupportedException || ex is InvalidOperationException) { _host.Status(Texts.Of("Something went wrong: {0}", ex.Message)); }
         }
     }
 }

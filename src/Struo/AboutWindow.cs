@@ -12,7 +12,7 @@ using Struo.Core;
 namespace Struo
 {
     /// <summary>About as an entry in a dictionary, the template every Spoke shares (Spoke-Sincere, docs\SPOKE-TEMPLATE.md):
-    /// the word, where it comes from, two meanings, Send feedback, quiet lines, and "made by erlbon".</summary>
+    /// the word, where it comes from, two meanings, Send feedback, quiet lines, and Texts.Of("made by erlbon").</summary>
     internal sealed class AboutWindow : Window
     {
         // art\erlbon\erlbon-solid-black.svg, in its 100 x 100 units.
@@ -31,7 +31,7 @@ namespace Struo
         private AboutWindow(Action<string> status)
         {
             _status = status;
-            Title = "About Struo";
+            Title = Texts.Of("About Struo");
             Width = 640;
             SizeToContent = SizeToContent.Height;
             ResizeMode = ResizeMode.NoResize;
@@ -56,7 +56,7 @@ namespace Struo
             head.Children.Add(icon);
             var words = new StackPanel();
             words.Children.Add(new TextBlock { Text = "stru·o", FontFamily = new FontFamily("Georgia"), FontSize = 37, FontWeight = FontWeights.Bold });
-            words.Children.Add(new TextBlock { Text = "verb, Latin: I build, I arrange", FontFamily = new FontFamily("Georgia"), FontSize = 15, FontStyle = FontStyles.Italic, Opacity = 0.65, Margin = new Thickness(0, 2, 0, 0) });
+            words.Children.Add(new TextBlock { Text = Texts.Of("verb, Latin: I build, I arrange"), FontFamily = new FontFamily("Georgia"), FontSize = 15, FontStyle = FontStyles.Italic, Opacity = 0.65, Margin = new Thickness(0, 2, 0, 0) });
             head.Children.Add(words);
             page.Children.Add(head);
 
@@ -65,8 +65,8 @@ namespace Struo
             meanings.ColumnDefinitions.Add(new ColumnDefinition());
             string[] said =
             {
-                "to build; to put in order, to arrange.",
-                "a program that shows the pictures your AI tools make, as soon as they are saved, and opens AI tools in terminals. Struo itself never goes online. The programs that you open in a terminal can.",
+                Texts.Of("to build; to put in order, to arrange."),
+                Texts.Of("a program that shows the pictures your AI tools make, as soon as they are saved, and opens AI tools in terminals. Struo itself never goes online. The programs that you open in a terminal can."),
             };
             for (int i = 0; i < said.Length; i++)
             {
@@ -78,15 +78,15 @@ namespace Struo
             }
             page.Children.Add(meanings);
 
-            var send = new Button { Content = "Send feedback...", Padding = new Thickness(12, 6, 12, 6), Foreground = amber,
-                ToolTip = "Opens a public page on GitHub, with Struo's version and Windows' build filled in.\nNothing is sent until you send it there." };
+            var send = new Button { Content = Texts.Of("Send feedback..."), Padding = new Thickness(12, 6, 12, 6), Foreground = amber,
+                ToolTip = Texts.Of("Opens a public page on GitHub, with Struo's version and Windows' build filled in.\nNothing is sent until you send it there.") };
             send.Click += (s, e) => Open(Feedback.Link());
             page.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 14, 0, 24), Children = { send } });
 
-            page.Children.Add(Quiet(amber, ($"Version {Feedback.Version}, built {Feedback.BuildDate}   ·   Apache License 2.0   ·   ", null),
-                ("Struo on GitHub", Feedback.Project), ("   ·   ", null), ("Roda", Feedback.Roda)));
-            var built = Quiet(amber, ("Built with ", null), (".NET 10", "https://dotnet.microsoft.com/"), (" and ", null),
-                ("WPF", "https://github.com/dotnet/wpf"), (". The ", null), (".NET 10 Desktop Runtime", "https://dotnet.microsoft.com/download/dotnet/10.0"), (" is an extra download.", null));
+            page.Children.Add(Quiet(amber, (Texts.Of("Version {0}, built {1}", Feedback.Version, Feedback.BuildDate) + "   ·   Apache License 2.0   ·   ", null),
+                (Texts.Of("Struo on GitHub"), Feedback.Project), ("   ·   ", null), ("Roda", Feedback.Roda)));
+            var built = Quiet(amber, (Texts.Of("Built with "), null), (".NET 10", "https://dotnet.microsoft.com/"), (Texts.Of(" and "), null),
+                ("WPF", "https://github.com/dotnet/wpf"), (Texts.Of(". The "), null), (".NET 10 Desktop Runtime", "https://dotnet.microsoft.com/download/dotnet/10.0"), (Texts.Of(" is an extra download."), null));
             built.Margin = new Thickness(0, 8, 0, 0);
             page.Children.Add(built);
 
@@ -96,7 +96,7 @@ namespace Struo
             mark.MouseLeftButtonUp += (s, e) => Open(Feedback.Erlbon);
             DockPanel.SetDock(mark, Dock.Right);
             made.Children.Add(mark);
-            var by = new TextBlock { Text = "made by erlbon", Foreground = amber, Cursor = Cursors.Hand, VerticalAlignment = VerticalAlignment.Center };
+            var by = new TextBlock { Text = Texts.Of("made by erlbon"), Foreground = amber, Cursor = Cursors.Hand, VerticalAlignment = VerticalAlignment.Center };
             by.MouseLeftButtonUp += (s, e) => Open(Feedback.Erlbon);
             made.Children.Add(by);
 
@@ -125,7 +125,7 @@ namespace Struo
         private void Open(string page)
         {
             try { Process.Start(new ProcessStartInfo(page) { UseShellExecute = true }); }
-            catch (System.ComponentModel.Win32Exception ex) { _status("Could not open the page: " + ex.Message); }
+            catch (System.ComponentModel.Win32Exception ex) { _status(Texts.Of("Could not open the page: {0}", ex.Message)); }
         }
     }
 }
