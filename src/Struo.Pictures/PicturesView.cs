@@ -256,7 +256,7 @@ namespace Struo.Pictures
             BitmapSource b = await Decode(t.Picture.Path, 2400);
             if (mine != _shown) return;
             _large.Source = b;
-            if (b == null) _empty.Text = "Windows cannot show this picture. The file itself may still be fine.";
+            if (b == null) _empty.Text = "Windows cannot show this picture. Try to open it in another program.";
             _info.Text = $"{Path.GetFileName(t.Picture.Path)}  ·  {t.Picture.WhenUtc.ToLocalTime():g}  ·  {Math.Max(1, t.Picture.Size / 1024):N0} KB";
             _info.ToolTip = t.Picture.Path;
         }
@@ -379,7 +379,7 @@ namespace Struo.Pictures
         {
             try { act(); }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ExternalException
-                || ex is NotSupportedException || ex is InvalidOperationException) { _host.Status("That did not work: " + ex.Message); }
+                || ex is NotSupportedException || ex is InvalidOperationException) { _host.Status("Something went wrong: " + ex.Message); }
         }
     }
 }

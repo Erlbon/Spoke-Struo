@@ -37,22 +37,22 @@ public sealed class TerminalWorkspaceView : DockPanel
         var toolbar = new WrapPanel { Margin = new Thickness(8, 6, 8, 6), VerticalAlignment = VerticalAlignment.Center };
 
         toolbar.Children.Add(MakeButton("Claude Code", () => AddPane(StruoTerminalPreset.ClaudeCode),
-            "Start an interactive Claude Code CLI session (also keeps the 2751A status-line quota file fresh)"));
+            "Open Claude Code in a terminal. It also keeps the usage limits that Roda shows up to date."));
         toolbar.Children.Add(MakeButton("agy", () => AddPane(StruoTerminalPreset.AntigravityCli),
-            "Start an interactive Antigravity CLI session"));
+            "Open the Antigravity CLI (agy) in a terminal"));
         toolbar.Children.Add(MakeButton("PowerShell", () => AddPane(StruoTerminalPreset.PowerShell),
-            "Start a PowerShell session"));
+            "Open PowerShell in a terminal"));
 
         toolbar.Children.Add(MakeSeparator());
         toolbar.Children.Add(MakeButton("Split right", () => SetSplitOrientation(vertical: true),
-            "Arrange open panes side by side"));
+            "Show the open terminals side by side"));
         toolbar.Children.Add(MakeButton("Split down", () => SetSplitOrientation(vertical: false),
-            "Stack open panes top to bottom"));
-        toolbar.Children.Add(MakeButton("Close pane", CloseActivePane, "Close the active terminal pane"));
+            "Show the open terminals one above the other"));
+        toolbar.Children.Add(MakeButton("Close pane", CloseActivePane, "Close the chosen terminal"));
 
         toolbar.Children.Add(MakeSeparator());
-        toolbar.Children.Add(MakeButton("Copy", () => _activePane?.Control.CopySelection(), "Copy selected text (Ctrl+Shift+C)"));
-        toolbar.Children.Add(MakeButton("Paste", () => _activePane?.Control.PasteClipboard(), "Paste into active terminal (Ctrl+Shift+V)"));
+        toolbar.Children.Add(MakeButton("Copy", () => _activePane?.Control.CopySelection(), "Copy the selected text (Ctrl+Shift+C)"));
+        toolbar.Children.Add(MakeButton("Paste", () => _activePane?.Control.PasteClipboard(), "Paste into the chosen terminal (Ctrl+Shift+V)"));
         toolbar.Children.Add(MakeButton("A-", () => AdjustFontSize(-1.0), "Smaller text"));
         toolbar.Children.Add(MakeButton("A+", () => AdjustFontSize(1.0), "Larger text"));
 
@@ -70,7 +70,7 @@ public sealed class TerminalWorkspaceView : DockPanel
             Width = 220,
             VerticalContentAlignment = VerticalAlignment.Center,
             Padding = new Thickness(6, 2, 6, 2),
-            ToolTip = "Working folder for newly launched terminal panes",
+            ToolTip = "The folder that new terminals start in",
         };
         _workdirBox.LostFocus += (_, _) => PersistWorkingDirectory();
         _workdirBox.KeyDown += (_, e) =>
@@ -120,7 +120,7 @@ public sealed class TerminalWorkspaceView : DockPanel
         }
         else
         {
-            _host.Status("Folder not found");
+            _host.Status("Folder not found: " + raw);
             _workdirBox.Text = _settings.WorkingDirectory;
         }
     }
@@ -180,7 +180,7 @@ public sealed class TerminalWorkspaceView : DockPanel
         if (pane.IsRunning)
         {
             MessageBoxResult answer = MessageBox.Show(
-                $"{pane.Title} is still running. Closing the pane ends it.",
+                $"{pane.Title} is still running. If you close it, the program ends, and you can lose unsaved work.",
                 "Close pane",
                 MessageBoxButton.OKCancel,
                 MessageBoxImage.Warning,
@@ -198,7 +198,7 @@ public sealed class TerminalWorkspaceView : DockPanel
         else
         {
             _activePane = null;
-            _host.Status("No open terminal panes.");
+            _host.Status("No terminal is open.");
         }
 
         RebuildLayout();
@@ -214,7 +214,7 @@ public sealed class TerminalWorkspaceView : DockPanel
         {
             _paneContainer.Children.Add(new TextBlock
             {
-                Text = "Choose Claude Code, agy, or PowerShell above to start a terminal session.",
+                Text = "To open a terminal, choose Claude Code, agy or PowerShell above.",
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
                 Opacity = 0.7,
