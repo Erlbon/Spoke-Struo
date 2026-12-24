@@ -66,7 +66,7 @@ namespace Struo
             string[] said =
             {
                 "to build; to put in order, to arrange.",
-                "a program that shows the pictures your AI tools make, as soon as they are saved. It changes nothing on the PC except its own settings and the copies you ask for, and never goes online itself.",
+                "a program that shows the pictures your AI tools make, as soon as they are saved, and opens AI tools in terminals. Struo itself never goes online. The programs that you open in a terminal can.",
             };
             for (int i = 0; i < said.Length; i++)
             {

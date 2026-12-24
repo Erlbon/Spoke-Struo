@@ -1,0 +1,78 @@
+# Developing Spoke-Struo
+
+Why it is made this way: [DESIGN.md](DESIGN.md). What was measured with each AI tool:
+[ADAPTER-CLAUDE-CODE.md](ADAPTER-CLAUDE-CODE.md) and [ADAPTER-AGY.md](ADAPTER-AGY.md).
+
+## The parts
+
+| Folder | What it holds |
+|---|---|
+| `dispatcher` | The PowerShell scripts that run jobs in the background |
+| `src/Struo` | The window, `Struo.exe` |
+| `src/Struo.Core` | Settings, and the watcher that finds new pictures |
+| `src/Struo.Pictures` | The Pictures tab |
+| `src/Struo.Terminal` | The Terminal tab |
+| `src/Roda.TerminalCore` | The terminal engine |
+| `roda/struo.json` | Tells Roda's AI room about Struo's window. Copy it to Roda's `AiClients` folder. This is not tried yet |
+
+Each tab is a module (`IStruoModule` in `src/Struo.Core/Module.cs`). To add one, put it in the list in `src/Struo/App.cs`.
+Each module has its own section in `settings.json`.
+
+## The dispatcher
+
+The dispatcher runs jobs. A job is a condition (a time, a file that appears, a process that ends, or none) and a command line.
+Roda works without the dispatcher, and the dispatcher works without Roda.
+
+It needs Windows PowerShell 5.1 on Windows 11 x64. It does not need administrator rights.
+
+| File | What it does |
+|---|---|
+| `install.ps1` | Makes the scheduled task `Spoke-Struo dispatcher`, which runs every minute while the user is signed in |
+| `uninstall.ps1` | Removes the task. It keeps the queue and the logs |
+| `dispatcher.ps1` | Starts the jobs that are due, two at most at the same time. Moves a job file that it cannot read to `done\` as failed. **Deletes finished jobs, answers and logs that are older than 30 days** |
+| `runjob.ps1` | Runs one job, stops it at its time limit, and writes its result |
+| `enqueue.ps1` | Adds a job that is a plain command: `-After <time>`, `-FileExists <path>` or `-ProcessExited <pid>`, and `-TimeLimitMinutes` |
+| `enqueue-claude.ps1` | Adds a Claude Code job. `-MaxFiveHourPercent`, `-MaxWeekPercent` and `-WaitForFiveHourReset` set a usage limit |
+| `enqueue-agy.ps1` | Adds an `agy` job, with the same limits and `-Mode`, `-ApproveEverything` and `-QuotaGroup` |
+| `allow-job.ps1` | Allows a job to start. A job for an AI never starts without this |
+| `cancel-job.ps1` | Cancels a job that has not started |
+| `quota-limit.ps1` | Holds a job until its usage limit is met. It needs a reading that is less than an hour old |
+| `common.ps1` | The data folder and the job files, for all the scripts |
+| `statusline-dump.ps1` | Writes what Claude Code sends to its status line to a file |
+| `adapters/` | For each AI tool: how to start it, and how to read its answer and its usage |
+
+A Claude Code job without a time limit stops after 120 minutes. A plain command without one never stops.
+
+If a usage figure has no known source, show "unknown". Never guess it.
+
+### Where the queue is
+
+`%USERPROFILE%\.spoke-struo\dispatcher\`. The variable `STRUO_HOME` replaces `%USERPROFILE%\.spoke-struo`.
+
+| Name | What it holds |
+|---|---|
+| `queue\`, `running\`, `done\` | One JSON file for each job. Allow writes `allowedAt` in it. Cancel moves it to `done\` with the state `cancelled` |
+| `logs\`, `dispatcher.log` | The logs |
+| `heartbeat.txt` | When the dispatcher last ran |
+| `dispatcher.lock` | Stops two dispatchers from running at the same time |
+
+Roda's Code room reads and changes the same files, so do not change their form without a change in Roda.
+
+## Build and test
+
+You need the .NET 10 SDK and Windows.
+
+```powershell
+dotnet publish src\Struo -c Release -o publish     # then run publish\Struo.exe
+dotnet test src\Struo.Core.Tests
+.\dispatcher\tests\adapter-tests.ps1               # the scripts, with stand-ins for claude and agy
+```
+
+The other scripts in `dispatcher\tests` were made for measurements. They are not part of the tests.
+
+The two icons are drawn by scripts:
+
+```powershell
+python art/make-icon.py src/Struo/Struo.ico
+python art/make-light-icon.py src/Struo/Struo.ico src/Struo/Struo-light.ico
+```
