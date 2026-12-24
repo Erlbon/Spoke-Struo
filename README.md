@@ -38,6 +38,8 @@ If you close a terminal, the program in it ends.
 
 In Roda's Code room, you can give a job to Claude Code or `agy`. It can start at once, at a time, when a file appears, or when your usage limit resets.
 
+You need [PowerShell 7](https://aka.ms/powershell), version 7.5 or newer. Windows does not come with it.
+
 - Struo checks for jobs once a minute, while you are signed in. It runs two jobs at most at the same time.
 - A job for an AI does not start until you allow it.
 - You can give a job a time limit. A Claude Code job without one stops after 120 minutes.

@@ -67,7 +67,7 @@ Roda's Code room reads and changes the same files, so do not change their form w
 
 ## Build and test
 
-You need the .NET 10 SDK and Windows.
+You need the .NET 10 SDK, PowerShell 7.5 or newer, and Windows.
 
 ```powershell
 dotnet publish src\Struo -c Release -o publish     # then run publish\Struo.exe
@@ -76,7 +76,13 @@ dotnet test src\Struo.Core.Tests
 .\tests\Start-Window.ps1 -Exe publish\Struo.exe -Pictures pictures   # opens the window in Norwegian and takes pictures
 ```
 
-GitHub builds, tests and opens the window on Windows for each pull request (`.github/workflows/test.yml`). It publishes nothing.
+The scripts run in PowerShell 7. `install.ps1`, `uninstall.ps1`, `common.ps1`, the start of `dispatcher.ps1` and the status
+line must also run in Windows PowerShell 5.1: Roda and older settings start them with it. Read every JSON file with
+`ConvertFrom-JsonText` in `common.ps1`. PowerShell 7 by itself turns text into dates, and drops their time zone.
+
+`dispatcher\tests\task-test.ps1` runs a job through the real scheduled task. It runs only on GitHub.
+
+GitHub tests the scripts, builds, tests and opens the window on Windows for each pull request (`.github/workflows/test.yml`). It publishes nothing.
 
 The other scripts in `dispatcher\tests` were made for measurements. They are not part of the tests.
 

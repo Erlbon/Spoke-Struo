@@ -2,7 +2,7 @@
 
 Files: `dispatcher/adapters/claude-code.ps1` (functions), `dispatcher/adapters/claude-statusline.ps1` (the status-line
 script), `dispatcher/enqueue-claude.ps1` and `dispatcher/allow-job.ps1`. Tests: `dispatcher/tests/adapter-tests.ps1`.
-Windows PowerShell 5.1, Windows 11 x64, Claude Code 2.1.303.
+Measured with Windows PowerShell 5.1, Windows 11 x64, Claude Code 2.1.303. The scripts now run in PowerShell 7.
 
 An adapter tells the dispatcher three things about one agent. Claude Code's are:
 
@@ -17,8 +17,9 @@ checks this). A headless run cannot ask for permission, so what it may do is set
 
 `enqueue-claude.ps1 -Name <n> -Prompt <text> [-WorkDir <folder>] [-Model ...] [-After <time> | -FileExists <path> | -ProcessExited <pid>]`
 queues the job. **It waits for Allow (card 2754B):** the job has `needsAllow = true`, and the dispatcher's tick skips it
-until `allow-job.ps1 -Id <id>` has set `allowedAt` (the Code room's Allow button will do the same). A real prompt costs
-quota, so it never starts on its own. Plain script jobs have no `needsAllow` and start as before.
+until `allow-job.ps1 -Id <id>` has set `allowedAt` (the Code room's Allow button does the same). A real prompt costs
+quota, so it never starts on its own. That also holds for a job whose file does not say `needsAllow`, when its agent or its
+command is `claude` or `agy`. Plain script jobs start by themselves.
 
 ## 2. Where its answer is
 
@@ -39,8 +40,10 @@ nothing. It never fails: a status line that breaks would show an error in every 
 To turn it on, add to the user settings (`~/.claude/settings.json`; nothing here changes them for you):
 
 ```json
-"statusLine": { "type": "command", "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"<this repo>/dispatcher/adapters/claude-statusline.ps1\"" }
+"statusLine": { "type": "command", "command": "pwsh -NoProfile -ExecutionPolicy Bypass -File \"<this repo>/dispatcher/adapters/claude-statusline.ps1\"" }
 ```
+
+An older setting that says `powershell` keeps working.
 
 The file:
 

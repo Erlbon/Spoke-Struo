@@ -1,8 +1,8 @@
 # Spoke-Struo: design and decisions
 
 Decided on 11 and 12 Dec 2026 (Roda's `docs/ROADMAP.md`, section 3ah, cards 2750 to 2755; the measurements and
-the background are in Roda's `docs/code-room-dispatcher-handover.md`). Platform of everything measured: Windows 11 x64,
-Windows PowerShell 5.1, Claude Code 2.1.303.
+the background are in Roda's `docs/code-room-dispatcher-handover.md`). Platform of everything measured until 13 Dec 2026:
+Windows 11 x64, Windows PowerShell 5.1, Claude Code 2.1.303. Since 24 Dec 2026 the scripts run in PowerShell 7.
 
 ## Decisions
 
@@ -19,6 +19,7 @@ Windows PowerShell 5.1, Claude Code 2.1.303.
 | 2984C | A lost or failed job gets a "Run again" button in Roda's Jobs list; an agent prompt waits for Allow again. |
 | 2985A | The task is named "Spoke-Struo dispatcher" (was AgentDispatcherTest); `install.ps1` replaces the old one. |
 | 2986C | Roda's Jobs list has a "Start it" button (runs `install.ps1`, after a question) and, when it runs, a "Remove" button (`uninstall.ps1`). |
+| (24 Dec) | PowerShell 7 is a requirement, as a separate download. The scripts need 7.5 or newer: the first version that can read a date in a JSON file without losing its time zone. |
 | (13 Dec) | Gemini CLI is not used (largely deprecated). The second tool is the Antigravity CLI, `agy`. |
 | 3004A | The Tool row of Roda's New job form is a drop-down (Claude Code CLI, Antigravity CLI (agy)); the Jobs list names the tool on each job; `enqueue-agy.ps1` queues one from the command line. |
 | 3005C | An agy job has a Mode (`auto`, `accept-edits`, `plan`) and an "approve everything" tick box (`--dangerously-skip-permissions`), marked dangerous. An unattended mode without approve-everything is not unattended; decided 13 Dec 2026: Roda's form ticks it by default (ticked, it replaces the mode). `enqueue-agy.ps1` keeps it a switch, off unless given. |
@@ -61,5 +62,8 @@ Windows PowerShell 5.1, Claude Code 2.1.303.
   heartbeat's quota line is now the real numbers and their age. Only a terminal Claude Code session feeds the quota
   file, so a limited job waits until the status line has run (see the adapter note).
 - Tested 12 Dec 2026, 20:26 to 20:29: a real Claude Code job through Task Scheduler (queued, held for Allow, allowed, started by the tick, answer "ok"); see [ADAPTER-CLAUDE-CODE.md](ADAPTER-CLAUDE-CODE.md).
-- Not tested: the status line feeding the new quota file from a live terminal, the closed-app proof, sleep and reboot, other agents, waking a running session when a
-  job ends.
+- Tested 24 Dec 2026 on GitHub's Windows PC, for each pull request: a script job through the real scheduled task, in PowerShell 7,
+  with the task made by `install.ps1` in Windows PowerShell 5.1 as Roda does.
+- Not tested: the status line feeding the new quota file from a live terminal, the closed-app proof, sleep and reboot, `agy`
+  through Task Scheduler, a real Claude Code job since the move to PowerShell 7.
+- Not built: waking a running session when a job ends.
