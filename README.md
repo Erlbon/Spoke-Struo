@@ -32,7 +32,7 @@ Struo watches these folders:
 | **Copy path** | Copies the path of the file |
 | **Show in folder** | Opens the folder in File Explorer |
 
-You can also drag a picture onto a terminal. This types its path.
+You can also drag a picture onto a terminal. This types its path. For a terminal in Struo, drag the picture over the **Terminal** tab first: the tab opens. Then drop the picture on the terminal.
 
 The window is in Norwegian when Windows is in Norwegian. In all other languages it is in English.
 

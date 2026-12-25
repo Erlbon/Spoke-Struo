@@ -51,6 +51,7 @@ public sealed class WpfTerminalControl : FrameworkElement, IDisposable
         _boldItalicTypeface = new Typeface(family, FontStyles.Italic, FontWeights.Bold, FontStretches.Normal);
 
         Focusable = true;
+        AllowDrop = true;
         FocusVisualStyle = null;
         ClipToBounds = true;
         Cursor = Cursors.IBeam;
@@ -384,6 +385,25 @@ public sealed class WpfTerminalControl : FrameworkElement, IDisposable
             InvalidateVisual();
             e.Handled = true;
         }
+    }
+
+    /// <summary>A file can be dropped here while the program runs; anything else cannot.</summary>
+    protected override void OnDragOver(DragEventArgs e)
+    {
+        e.Effects = _session.IsRunning && e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    /// <summary>Types the paths of the dropped files. It does not press Enter.</summary>
+    protected override void OnDrop(DragEventArgs e)
+    {
+        e.Handled = true;
+        if (!_session.IsRunning || e.Data.GetData(DataFormats.FileDrop) is not string[] { Length: > 0 } files) return;
+        ClearSelection();
+        HadInput = true;
+        _session.SendPaste(PictureFiles.ForTerminal(files));
+        Window.GetWindow(this)?.Activate();
+        Focus();
     }
 
     protected override void OnMouseMove(MouseEventArgs e)

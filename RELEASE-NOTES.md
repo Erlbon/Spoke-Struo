@@ -1,4 +1,4 @@
-New in 0.1.1: Struo asks before it closes when programs are still running in its terminals.
+New in 0.1.2: you can drag a picture to a terminal in Struo. Drag it over the **Terminal** tab, and drop it on the terminal. Struo types its path.
 
 Struo shows the pictures that your AI tools make, and opens AI tools in terminals.
 
@@ -13,7 +13,7 @@ Struo shows the pictures that your AI tools make, and opens AI tools in terminal
 ## Start
 
 1. Install the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) (x64).
-2. Download `Spoke-Struo-0.1.1-win-x64.zip`, and unpack it.
+2. Download `Spoke-Struo-0.1.2-win-x64.zip`, and unpack it.
 3. Double-click `Struo.exe`.
 
 You install the AI tools and sign in to them yourself.

@@ -148,6 +148,10 @@ namespace Struo.Core.Tests
         }
 
         [Fact]
+        public void DroppedFilesAreTypedWithQuotesWhereNeeded() =>
+            Assert.Equal("C:\\p\\a-1.png \"C:\\my pictures\\b&c.png\" ", PictureFiles.ForTerminal(new[] { @"C:\p\a-1.png", @"C:\my pictures\b&c.png" }));
+
+        [Fact]
         public void PromptsAreOneLine()
         {
             string t = PictureFiles.AskToEdit(@"C:\a b.png", "bluer\r\nsky.", @"C:\in");

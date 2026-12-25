@@ -33,6 +33,11 @@ namespace Struo.Core
             return path;
         }
 
+        /// <summary>Files dropped on a terminal, as text to type: a path with a space or another special character in quotes,
+        /// and a space after each, so that you can go on typing.</summary>
+        public static string ForTerminal(IEnumerable<string> paths) =>
+            string.Concat(paths.Select(p => (p.All(c => char.IsLetterOrDigit(c) || "\\:._-".Contains(c)) ? p : $"\"{p}\"") + " "));
+
         // One line each: a line break pasted into a console can send the text before it is finished.
         public static string AskFor(string what, string inbox) =>
             $"Make a picture: {OneLine(what)}. Save it as a new PNG file in \"{inbox}\".";
