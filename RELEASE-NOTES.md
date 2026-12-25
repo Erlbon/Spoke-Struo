@@ -2,6 +2,7 @@ New in 0.1.0: the first release of Struo. It shows the pictures that your AI too
 
 - **Pictures:** a new picture shows as soon as it is saved. Buttons copy a request for a new picture, a change or another version. You can copy a picture into your project.
 - **Terminal:** open Claude Code, the Antigravity CLI (`agy`) or PowerShell, side by side or one above the other.
+- **Jobs in the background:** give a job to Claude Code or `agy` in Roda's Code room. It does not start until you allow it. This part works only together with [Roda](https://github.com/Erlbon/Roda), and needs [PowerShell 7](https://aka.ms/powershell), version 7.5 or newer.
 - **Norwegian and English:** the window follows the language of Windows.
 
 > [!WARNING]
@@ -17,7 +18,7 @@ You install the AI tools and sign in to them yourself.
 
 ## Things to know
 
-- This is an early version. Jobs in the background come with [Roda](https://github.com/Erlbon/Roda). They are not in this download.
+- This is an early version.
 - If you close Struo, the programs in its terminals end at once. Struo does not ask first.
 - Before each release, GitHub opens the window on Windows. The AI tools are not tested there.
 - The files are not signed, so Windows can show a warning the first time. `SHA256SUMS` holds the checksum.

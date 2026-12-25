@@ -12,7 +12,7 @@ Struo shows the pictures that your AI tools make, as soon as they are saved. It 
 
 The files are not signed, so Windows can show a warning the first time.
 
-The download has the pictures and the terminals. The [jobs in the background](#jobs-in-the-background) come with Roda.
+The [jobs in the background](#jobs-in-the-background) work only together with Roda.
 
 ## Pictures
 

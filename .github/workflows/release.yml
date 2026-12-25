@@ -29,17 +29,6 @@ jobs:
           "PowerShell $($PSVersionTable.PSVersion)"
           ./dispatcher/tests/adapter-tests.ps1
 
-  scheduled-task:
-    runs-on: windows-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Run a job through Task Scheduler
-        shell: pwsh
-        run: ./dispatcher/tests/task-test.ps1
-
   test:
     runs-on: windows-latest
     timeout-minutes: 20
@@ -86,6 +75,12 @@ jobs:
           if ([version]$exe.VersionInfo.FileVersion -lt [version]$env:VERSION) { throw "Struo.exe has version $($exe.VersionInfo.FileVersion)" }
           ./tests/Start-Window.ps1 -Exe $exe.FullName -Pictures "$env:RUNNER_TEMP/pictures"
 
+      - name: Run a job through Task Scheduler with the packed scripts
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: ./dispatcher/tests/task-test.ps1 -Scripts "$env:RUNNER_TEMP/packed/Spoke-Struo-$env:VERSION-win-x64/dispatcher"
+
       - name: Keep the pictures
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -107,7 +102,7 @@ jobs:
           retention-days: 7
 
   release:
-    needs: [dispatcher, scheduled-task, test]
+    needs: [dispatcher, test]
     if: github.event_name == 'push' && needs.test.outputs.new == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15

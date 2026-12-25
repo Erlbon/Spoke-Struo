@@ -1,8 +1,9 @@
 # Registers the real scheduled task the way Roda does (install.ps1 in Windows PowerShell 5.1), waits until Task Scheduler has run a
 # job through it, and removes the task. For GitHub's test PC only: it uses the real task name and the real data folder.
+param([string]$Scripts = (Split-Path -Parent $PSScriptRoot))   # the dispatcher folder to test: this one, or the packed one
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true') { throw 'This test replaces the real scheduled task. It runs only on GitHub.' }
-$src = Split-Path -Parent $PSScriptRoot
+$src = (Resolve-Path $Scripts).Path
 $ps51 = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 $root = Join-Path $env:USERPROFILE '.spoke-struo\dispatcher'
 & $ps51 -NoProfile -ExecutionPolicy Bypass -File (Join-Path $src 'install.ps1')

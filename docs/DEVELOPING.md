@@ -88,8 +88,9 @@ The other scripts in `dispatcher\tests` were made for measurements. They are not
 
 ## Release
 
-`pack.ps1` makes the files of a release: the window, without the background scripts. GitHub does this for each pull request, and
-opens the packed window. To release a new version, in one pull request:
+`pack.ps1` makes the files of a release: a zip with the window and the background scripts. GitHub does this for each pull
+request. It opens the packed window, and runs a job through the packed scripts. Roda's Spokes page puts the zip in
+`<Roda folder>\Spokes\Struo`. To release a new version, in one pull request:
 
 1. Change the version in `Directory.Build.props`.
 2. Write the release notes in `RELEASE-NOTES.md`, and name the version there.
