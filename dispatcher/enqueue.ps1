@@ -18,15 +18,16 @@ $root = Get-DispatcherDataRoot
 $queue = Join-Path $root 'queue'
 New-Item -ItemType Directory -Force -Path $queue | Out-Null
 $cond = New-JobCondition (Get-Bound $PSBoundParameters 'After') $FileExists (Get-Bound $PSBoundParameters 'ProcessExited')
-$id = '{0}-{1}' -f (Get-Date -Format 'yyyyMMdd-HHmmss'), $Name
+$id = New-JobId $root $Name
 $job = [ordered]@{
     id        = $id
     agent     = $Agent
-    createdAt = (Get-Date -Format 'yyyy-MM-dd HH:mm:ss')
+    createdAt = (Get-Stamp)
     condition = $cond
     action    = [ordered]@{ command = $Command; args = @($JobArgs); workdir = $WorkDir }
 }
 if ($PSBoundParameters.ContainsKey('TimeLimitMinutes')) { $job.timeLimitMinutes = $TimeLimitMinutes }   # card 2982B; a script has none unless given
+if (Test-JobNeedsAllow ([pscustomobject]$job)) { $job.needsAllow = $true; $job.allowedAt = $null }   # an AI prompt waits for Allow (card 2754B)
 $path = Join-Path $queue ($id + '.json')
 Write-Job $job $path
 Write-Output $path

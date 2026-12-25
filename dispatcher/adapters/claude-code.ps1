@@ -3,7 +3,8 @@
 #   1. how to start it without a window and without a person (Get-ClaudeCodeCommand),
 #   2. where its answer is and what it says (Read-ClaudeCodeResult),
 #   3. where its quota comes from (the status-line feed: ConvertFrom-ClaudeStatusLine, Get-ClaudeQuota).
-# ASCII only (Windows PowerShell 5.1 reads BOM-less files as ANSI). Windows PowerShell 5.1 and later.
+# Needs PowerShell 7, but for the status line's functions, which also run in Windows PowerShell 5.1 (see common.ps1).
+. (Join-Path (Split-Path -Parent $PSScriptRoot) 'common.ps1')
 
 function Get-StruoHome {
     # Spoke-Struo's own data folder, in the normal user profile (not under AppData: a program the Claude app starts
@@ -51,7 +52,7 @@ function Read-ClaudeCodeResult {
     param([Parameter(Mandatory = $true)][AllowEmptyString()][string]$Text)
     $r = [ordered]@{ ok = $false; isError = $null; text = $null; sessionId = $null; costUsd = $null; numTurns = $null; durationMs = $null; subtype = $null; note = '' }
     if ([string]::IsNullOrWhiteSpace($Text)) { $r.note = 'no output'; return [pscustomobject]$r }
-    try { $j = $Text | ConvertFrom-Json } catch { $r.note = 'output is not JSON'; return [pscustomobject]$r }
+    try { $j = ConvertFrom-JsonText $Text } catch { $r.note = 'output is not JSON'; return [pscustomobject]$r }
     $obj = $j
     if ($j -is [System.Array]) {
         # A verbose run prints a list of events; the last one of type "result" holds the answer.
@@ -84,12 +85,12 @@ function ConvertFrom-ClaudeStatusLine {
         [string]$Plan,
         [datetimeoffset]$Now = [datetimeoffset]::Now
     )
-    try { $in = $Json | ConvertFrom-Json } catch { return $null }
+    try { $in = ConvertFrom-JsonText $Json } catch { return $null }
     if ($null -eq $in -or $null -eq $in.PSObject.Properties['rate_limits'] -or $null -eq $in.rate_limits) { return $null }
     $fmt = 'yyyy-MM-ddTHH:mm:sszzz'
     $win = {
         param($w)
-        if ($null -eq $w -or $null -eq $w.PSObject.Properties['used_percentage']) { return $null }
+        if ($null -eq $w -or $null -eq $w.PSObject.Properties['used_percentage'] -or $null -eq $w.used_percentage) { return $null }   # an empty figure is unknown, not 0
         $at = $null
         if ($null -ne $w.PSObject.Properties['resets_at'] -and $null -ne $w.resets_at) {
             $at = [datetimeoffset]::FromUnixTimeSeconds([long]$w.resets_at).ToLocalTime().ToString($fmt, [Globalization.CultureInfo]::InvariantCulture)
@@ -130,7 +131,7 @@ function Get-ClaudePlan {
         $p = [System.Diagnostics.Process]::Start($psi)
         $outTask = $p.StandardOutput.ReadToEndAsync()
         if (-not $p.WaitForExit($TimeoutSeconds * 1000)) { try { $p.Kill() } catch { }; return $null }
-        $j = $outTask.Result | ConvertFrom-Json
+        $j = ConvertFrom-JsonText $outTask.Result
         $t = [string]$j.subscriptionType
         if ([string]::IsNullOrWhiteSpace($t)) { return $null }
         return (Get-Culture).TextInfo.ToTitleCase($t.ToLowerInvariant())
@@ -156,7 +157,7 @@ function Get-ClaudeQuota {
     param([string]$Path = (Get-ClaudeQuotaPath), [datetimeoffset]$Now = [datetimeoffset]::Now)
     $r = [ordered]@{ state = 'unknown'; source = 'claude-code-cli'; label = 'Claude Code CLI'; plan = $null; writtenAt = $null; ageSeconds = $null; fiveHour = $null; sevenDay = $null; note = '' }
     if (-not (Test-Path -LiteralPath $Path)) { $r.note = 'no quota file yet: it is written by a Claude Code terminal session'; return [pscustomobject]$r }
-    try { $q = [IO.File]::ReadAllText($Path) | ConvertFrom-Json } catch { $r.note = 'quota file cannot be read'; return [pscustomobject]$r }
+    try { $q = ConvertFrom-JsonText ([IO.File]::ReadAllText($Path)) } catch { $r.note = 'quota file cannot be read'; return [pscustomobject]$r }
     if ($null -eq $q -or $q.schema -ne 1) { $r.note = 'quota file has an unknown format'; return [pscustomobject]$r }
     $inv = [Globalization.CultureInfo]::InvariantCulture
     $written = $null

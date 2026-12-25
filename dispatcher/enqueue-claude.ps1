@@ -7,7 +7,7 @@
 # 80%"), -MaxWeekPercent 90, or -WaitForFiveHourReset (start when the current 5-hour window has reset; not with
 # -MaxFiveHourPercent). A limited job starts only on a fresh quota reading (see quota-limit.ps1); until then it is held.
 # Time limit (card 2982B): -TimeLimitMinutes 90 stops the job after 90 minutes; 0 = never. Without it a prompt is stopped after 120.
-# ASCII only (Windows PowerShell 5.1 reads BOM-less files as ANSI); the job file itself is UTF-8, so the prompt may hold any letters.
+# The job file is UTF-8, so the prompt may hold any letters.
 param(
     [Parameter(Mandatory = $true)][string]$Name,
     [Parameter(Mandatory = $true)][string]$Prompt,

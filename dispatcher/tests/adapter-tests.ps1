@@ -1,6 +1,6 @@
-# Tests for the Claude Code adapter (card 2753A) and the Allow gate (card 2754B's start). Run: powershell -NoProfile -File adapter-tests.ps1
+# Tests for the Claude Code adapter (card 2753A) and the Allow gate (card 2754B's start). Run: pwsh -NoProfile -File adapter-tests.ps1
 # Exit code = number of failed checks. No real prompt is run and no quota is spent: a stand-in program plays "claude".
-# ASCII only (Windows PowerShell 5.1 reads BOM-less files as ANSI).
+# Needs PowerShell 7.5 or newer, on Windows.
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
 $src = Split-Path -Parent $here
@@ -59,7 +59,16 @@ try {
     $one = ConvertFrom-ClaudeStatusLine -Json '{"rate_limits":{"five_hour":{"used_percentage":10,"resets_at":1797036000}}}' -Now $now
     Check ($one.fiveHour.usedPercent -eq 10 -and $null -eq $one.sevenDay) 'one window alone is fine'
 
+    $none = ConvertFrom-ClaudeStatusLine -Json '{"rate_limits":{"five_hour":{"used_percentage":null,"resets_at":1797036000},"seven_day":{"used_percentage":27}}}' -Now $now
+    Check ($null -eq $none.fiveHour -and $none.sevenDay.usedPercent -eq 27) 'an empty percentage is unknown, not 0'
+
     $qpath = Join-Path $tmp 'quota\claude-code-cli.json'
+    # Times written in another time zone than this PC's (PowerShell 7 drops the zone when it reads a date from JSON by itself).
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $qpath) | Out-Null
+    [IO.File]::WriteAllText($qpath, '{"schema":1,"writtenAt":"2026-12-12T00:00:00+05:30","fiveHour":{"usedPercent":45,"resetsAt":"2026-12-12T01:40:00+05:30"}}', $utf8)
+    $z = Get-ClaudeQuota -Path $qpath -Now ([datetimeoffset]::Parse('2026-12-11T19:00:00Z', $inv))
+    Check ($z.ageSeconds -eq 1800 -and -not $z.fiveHour.resetPassed -and [datetimeoffset]::Parse($z.fiveHour.resetsAt, $inv) -eq [datetimeoffset]::Parse('2026-12-11T20:10:00Z', $inv)) 'the time zone of a time in the quota file is kept'
+    Remove-Item -LiteralPath $qpath -Force
     $u = Get-ClaudeQuota -Path $qpath -Now $now
     Check ($u.state -eq 'unknown' -and $null -eq $u.fiveHour) 'no file: unknown, no number'
     Write-ClaudeQuotaFile -Quota $q -Path $qpath
@@ -100,15 +109,15 @@ try {
     Check (-not (Read-AgyResult -Text '').ok) 'agy: no output is not an answer'
 
     $usage = '{"conversation_id":"","status":"SUCCESS","response":"","command":{"name":"usage","data":{"groups":[' +
-        '{"name":"Gemini Models","buckets":[{"id":"gemini-weekly","window":"weekly","remaining_fraction":0.16,"reset_time":"2026-12-19T19:02:42Z"},{"id":"gemini-5h","window":"5h","remaining_fraction":0.55,"reset_time":"2026-12-13T19:41:18Z"}]},' +
-        '{"name":"Claude and GPT models","buckets":[{"id":"3p-weekly","window":"weekly","remaining_fraction":0.5,"reset_time":"2026-12-20T10:52:34Z"},{"id":"3p-5h","window":"5h","remaining_fraction":1}]}]}}}'
+        '{"name":"Gemini Models","buckets":[{"id":"gemini-weekly","window":"weekly","remaining_fraction":0.16,"reset_time":"2099-12-19T19:02:42Z"},{"id":"gemini-5h","window":"5h","remaining_fraction":0.55,"reset_time":"2099-12-13T19:41:18Z"}]},' +
+        '{"name":"Claude and GPT models","buckets":[{"id":"3p-weekly","window":"weekly","remaining_fraction":0.5,"reset_time":"2099-12-20T10:52:34Z"},{"id":"3p-5h","window":"5h","remaining_fraction":1}]}]}}}'
     $uq = ConvertFrom-AgyUsage -Json $usage
     $gem = $uq | Where-Object { $_.source -eq 'agy-gemini' }
     $cla = $uq | Where-Object { $_.source -eq 'agy-claude' }
     Check ($uq.Count -eq 2 -and $gem.sevenDay.usedPercent -eq 84 -and $gem.fiveHour.usedPercent -eq 45) 'agy quota: what is left becomes what is used'
-    Check (([datetimeoffset]::Parse($gem.fiveHour.resetsAt, $inv)).UtcDateTime -eq [datetime]::Parse('2026-12-13T19:41:18Z').ToUniversalTime()) 'agy quota: the reset time is kept'
+    Check (([datetimeoffset]::Parse($gem.fiveHour.resetsAt, $inv)).UtcDateTime -eq [datetime]::Parse('2099-12-13T19:41:18Z').ToUniversalTime()) 'agy quota: the reset time is kept'
     Check ($cla.fiveHour.usedPercent -eq 0 -and $null -eq $cla.fiveHour.resetsAt -and $cla.sevenDay.usedPercent -eq 50) 'agy quota: a window with no reset time is kept without one'
-    $badReset = $usage.Replace('2026-12-13T19:41:18Z', 'not a time')
+    $badReset = $usage.Replace('2099-12-13T19:41:18Z', 'not a time')
     $bq = ConvertFrom-AgyUsage -Json $badReset
     Check ($null -eq ($bq | Where-Object { $_.source -eq 'agy-gemini' }).fiveHour.resetsAt -and ($bq | Where-Object { $_.source -eq 'agy-gemini' }).fiveHour.usedPercent -eq 45) 'agy quota: an unreadable reset time is kept as none, not an error'
     Check ($null -eq (ConvertFrom-AgyUsage -Json 'garbage') -and $null -eq (ConvertFrom-AgyUsage -Json '{"command":{"data":{"groups":[]}}}')) 'agy quota: garbage or no groups gives nothing'
@@ -141,7 +150,8 @@ try {
     }
 
     # ---------------------------------------------------------------- the status-line script, as Claude Code runs it
-    $psExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    $psExe = (Get-Process -Id $PID).Path
+    $ps51 = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
     $home1 = Join-Path $tmp 'home1'
     $oldHome = $env:STRUO_HOME; $oldPath = $env:PATH
     try {
@@ -153,6 +163,14 @@ try {
         $g = Get-ClaudeQuota
         Check ($g.state -eq 'ok' -and $g.fiveHour.usedPercent -eq 12 -and $g.sevenDay.usedPercent -eq 34) 'status-line script writes the quota file'
         Check ($g.label -eq 'Claude Code CLI') 'no plan found: no plan in the label'
+
+        # Roda's quota strip and an older status-line setting: the script also works in Windows PowerShell 5.1.
+        Remove-Item -LiteralPath (Get-ClaudeQuotaPath) -Force
+        $null = $stdin | & $ps51 -NoProfile -ExecutionPolicy Bypass -File (Join-Path $src 'adapters\claude-statusline.ps1')
+        Check ((Get-ClaudeQuota).sevenDay.usedPercent -eq 34) 'status-line script also works in Windows PowerShell 5.1'
+        [IO.File]::WriteAllText((Get-ClaudeQuotaPath), '{ broken', $utf8)
+        $null = $stdin | & $psExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $src 'adapters\claude-statusline.ps1')
+        Check ((Get-ClaudeQuota).fiveHour.usedPercent -eq 12) 'status-line script writes a damaged quota file anew'
 
         # A plan checked less than a day ago is kept without asking claude again.
         $keep = ConvertFrom-ClaudeStatusLine -Json $stdin -Plan 'Max'
@@ -364,7 +382,7 @@ $out.Flush()
     # An unreadable job file is moved aside and the good job behind it still starts.
     $bad = Join-Path $root 'queue\20260102-000000-a-broken.json'
     [IO.File]::WriteAllText($bad, '{ this is not json', $utf8)
-    (Get-Item -LiteralPath $bad).LastWriteTime = (Get-Date).AddMinutes(-5)
+    (Get-Item -LiteralPath $bad).LastWriteTime = (Get-Date).AddDays(-40)
     $fresh = Join-Path $root 'queue\20260102-000001-fresh-broken.json'
     [IO.File]::WriteAllText($fresh, '{ half writ', $utf8)
     $idG = '20260102-000002-good'
@@ -373,7 +391,8 @@ $out.Flush()
     Check (Wait-Done $idG) 'unreadable file: the good job behind it starts'
     $bj = [IO.File]::ReadAllText((Join-Path $root 'done\20260102-000000-a-broken.json')) | ConvertFrom-Json
     Check ($bj.state -eq 'failed' -and $bj.note -eq 'unreadable job file' -and -not (Test-Path -LiteralPath $bad)) 'unreadable file: moved to done as failed, out of the queue'
-    Check (Test-Path -LiteralPath (Join-Path $root 'done\20260102-000000-a-broken.unreadable.txt')) 'unreadable file: its text is kept'
+    Run-Tick
+    Check (Test-Path -LiteralPath (Join-Path $root 'done\20260102-000000-a-broken.unreadable.txt')) 'unreadable file: its text is kept, also when the file was more than 30 days old'
     Check ((Test-Path -LiteralPath $fresh) -and -not (Test-Path -LiteralPath (Join-Path $root 'done\20260102-000001-fresh-broken.json'))) 'unreadable file: one written a moment ago is left alone (it may be mid-write)'
     Remove-Item -LiteralPath $fresh -Force
 
@@ -414,7 +433,7 @@ $out.Flush()
 '@
     [IO.File]::WriteAllText($fakeAgy, $fakeAgyText, $utf8)
     function New-AgyJob([string]$id, $quotaLimit) {
-        $j = [ordered]@{ id = $id; agent = 'agy'; createdAt = 'x'; needsAllow = $false; allowedAt = $null; condition = $null
+        $j = [ordered]@{ id = $id; agent = 'agy'; createdAt = 'x'; needsAllow = $true; allowedAt = '2026-01-03 00:00:00'; condition = $null
             action = [ordered]@{ command = 'powershell.exe'; args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $fakeAgy); workdir = $null; stdin = $agyPrompt } }
         if ($quotaLimit) { $j.quotaLimit = $quotaLimit }
         [IO.File]::WriteAllText((Join-Path $root ('queue\' + $id + '.json')), ($j | ConvertTo-Json -Depth 6), $utf8)
@@ -458,17 +477,120 @@ $out.Flush()
     Check ($ej.quotaLimit.source -eq 'agy-claude' -and $ej.quotaLimit.weekMaxPercent -eq 90) 'enqueue-agy: the limit reads the quota group that was asked for'
     Check ((Get-JobTimeLimitMinutes ([pscustomobject]@{ agent = 'agy' })) -eq 120) 'time limit: an agy job with none gets 120 minutes'
 
+    # ---------------------------------------------------------------- one bad job, and jobs that end in an unusual way
+    function Read-Done([string]$id) { return (Read-Job (Join-Path $root ('done\' + $id + '.json'))) }
+    function Add-RawJob([string]$folder, $j) { [IO.File]::WriteAllText((Join-Path $root ($folder + '\' + $j.id + '.json')), ($j | ConvertTo-Json -Depth 6), $utf8) }
+    $exit0 = [ordered]@{ command = 'powershell.exe'; args = @('-NoProfile', '-Command', 'exit 0'); workdir = $null }
+
+    # An AI job whose file does not say needsAllow waits for Allow all the same.
+    $idX = '20260104-000000-noflag'
+    Add-RawJob 'queue' ([ordered]@{ id = $idX; agent = 'claude-code'; createdAt = 'x'; condition = $null; action = $exit0 })
+    $rawPath = & (Join-Path $scripts 'enqueue.ps1') -Name 'my claude' -Command claude -JobArgs '-p'
+    $rj = Read-Job ([string]$rawPath)
+    Check ($rj.needsAllow -eq $true -and $rj.id -like '*-my-claude') 'enqueue: a claude command needs Allow, and the name becomes one that Roda can show'
+    Run-Tick
+    Check ((Read-Job (Join-Path $root ('queue\' + $idX + '.json'))).needsAllow -eq $true) 'an AI job without needsAllow is not started, and its file now says that it waits'
+    & $psExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $scripts 'cancel-job.ps1') -Id $idX | Out-Null
+    & $psExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $scripts 'cancel-job.ps1') -Id $rj.id | Out-Null
+
+    # A start condition or a usage limit that cannot be read ends that job, not the queue.
+    Add-RawJob 'queue' ([ordered]@{ id = '20260104-000001-badtime'; agent = 'script'; createdAt = 'x'; condition = @{ type = 'after'; at = 'soon' }; action = $exit0 })
+    Add-RawJob 'queue' ([ordered]@{ id = '20260104-000002-badlimit'; agent = 'script'; createdAt = 'x'; condition = $null; quotaLimit = @{ waitForFiveHourReset = $true }; quotaResetAt = 'soon'; action = $exit0 })
+    [IO.File]::WriteAllText((Join-Path $root 'queue\20260104-000003-empty.json'), '', $utf8)
+    (Get-Item -LiteralPath (Join-Path $root 'queue\20260104-000003-empty.json')).LastWriteTime = (Get-Date).AddMinutes(-5)
+    New-ScriptJob '20260104-000004-behind' 'exit 0' $null
+    Run-Tick
+    Check (Wait-Done '20260104-000004-behind') 'bad jobs: the good job behind them starts'
+    Check ((Read-Done '20260104-000001-badtime').state -eq 'failed' -and (Read-Done '20260104-000001-badtime').note -like '*start condition*') 'bad jobs: an unreadable start time is failed, with the reason'
+    Check ((Read-Done '20260104-000002-badlimit').state -eq 'failed') 'bad jobs: an unreadable reset time is failed'
+    Check ((Read-Done '20260104-000003-empty').note -eq 'unreadable job file') 'bad jobs: an empty file is moved aside'
+
+    # Running jobs: a result that is there is never replaced by "lost"; a process number that another program has now is not the runner.
+    $longAgo = Get-Stamp ((Get-Date).AddDays(-1))
+    Add-RawJob 'running' ([ordered]@{ id = 'run-finished'; agent = 'script'; startedAt = $longAgo; runnerPid = 999999; action = $exit0 })
+    Add-RawJob 'done' ([ordered]@{ id = 'run-finished'; agent = 'script'; state = 'done'; endedAt = (Get-Stamp); action = $exit0 })
+    Add-RawJob 'running' ([ordered]@{ id = 'run-reused'; agent = 'script'; startedAt = $longAgo; runnerPid = $PID; action = $exit0 })
+    Run-Tick
+    Check ((Read-Done 'run-finished').state -eq 'done' -and -not (Test-Path -LiteralPath (Join-Path $root 'running\run-finished.json'))) 'running: a finished job stays done when its running file was left behind'
+    Check ((Test-Path -LiteralPath (Join-Path $root 'done\run-reused.json')) -and (Read-Done 'run-reused').state -eq 'lost') 'running: another PowerShell with the same process number is not taken for the runner'
+    Add-RawJob 'running' ([ordered]@{ id = 'run-alive'; agent = 'script'; startedAt = (Get-Stamp); runnerPid = $PID; action = $exit0 })
+    Add-RawJob 'running' ([ordered]@{ id = 'run-starting'; agent = 'script'; startedAt = (Get-Stamp); action = $exit0 })
+    Run-Tick
+    Check ((Test-Path -LiteralPath (Join-Path $root 'running\run-alive.json')) -and (Test-Path -LiteralPath (Join-Path $root 'running\run-starting.json'))) 'running: a live runner, and one that is only just starting, are left alone'
+    New-ScriptJob '20260104-000005-third' 'exit 0' $null
+    Run-Tick
+    Check (Test-Path -LiteralPath (Join-Path $root 'queue\20260104-000005-third.json')) 'running: a third job waits while two run'
+    Remove-Item -LiteralPath (Join-Path $root 'running\run-alive.json'), (Join-Path $root 'running\run-starting.json') -Force
+    Run-Tick
+    Check (Wait-Done '20260104-000005-third') 'running: it starts when there is room'
+
+    # A cancelled job does not come back when a field is written to its file afterwards.
+    Check (-not (Update-Job (Join-Path $root 'queue\gone.json') @{ quotaHold = $null }) -and -not (Test-Path -LiteralPath (Join-Path $root 'queue\gone.json'))) 'a job file that is gone is not made again'
+
+    # npm puts claude.ps1 beside claude.cmd; Windows can only start the second.
+    $npm = Join-Path $tmp 'npm'
+    New-Item -ItemType Directory -Force -Path $npm | Out-Null
+    [IO.File]::WriteAllText((Join-Path $npm 'npmtool.ps1'), 'exit 3', $utf8)
+    [IO.File]::WriteAllText((Join-Path $npm 'npmtool.cmd'), "@echo off`r`necho from cmd`r`n", [Text.Encoding]::ASCII)
+    $oldPath2 = $env:PATH
+    try {
+        $env:PATH = $npm + ';' + $oldPath2
+        Add-RawJob 'queue' ([ordered]@{ id = '20260104-000006-npm'; agent = 'script'; createdAt = 'x'; condition = $null; action = [ordered]@{ command = 'npmtool'; args = @(); workdir = $null } })
+        Run-Tick
+        $null = Wait-Done '20260104-000006-npm'
+    } finally { $env:PATH = $oldPath2 }
+    Check ((Read-Done '20260104-000006-npm').state -eq 'done' -and (Get-Content -LiteralPath (Join-Path $root 'logs\20260104-000006-npm.out.txt')) -like 'from cmd*') 'a tool that npm installed starts through its .cmd'
+
+    # An agy that does not answer: the other jobs go on, and it is asked once, not at every tick.
+    $badAgy = Join-Path $tmp 'badagy'
+    New-Item -ItemType Directory -Force -Path $badAgy | Out-Null
+    [IO.File]::WriteAllText((Join-Path $badAgy 'agy.cmd'), "@echo off`r`necho x>> `"%~dp0calls.txt`"`r`nexit /b 1`r`n", [Text.Encoding]::ASCII)
+    try {
+        $env:PATH = $badAgy + ';' + $oldPath2
+        Remove-Item -LiteralPath (Get-QuotaFilePath 'agy-gemini'), (Join-Path $root 'agy-usage.last') -Force -ErrorAction SilentlyContinue
+        Add-RawJob 'queue' ([ordered]@{ id = '20260104-000007-waitingagy'; agent = 'agy'; createdAt = 'x'; needsAllow = $true; allowedAt = $null; condition = $null; action = $exit0 })
+        New-ScriptJob '20260104-000008-other' 'exit 0' $null
+        Run-Tick
+        Run-Tick
+    } finally { $env:PATH = $oldPath2 }
+    Check (Wait-Done '20260104-000008-other') 'agy usage fails: the other jobs start'
+    Check (@(Get-Content -LiteralPath (Join-Path $badAgy 'calls.txt')).Count -eq 1) 'agy usage fails: it is not asked again at the next tick'
+
+    # Two jobs with one name in the same second are two jobs.
+    $same = 1..3 | ForEach-Object { Add-PromptJob 'twin' 'claude-code' ([ordered]@{ command = 'claude'; args = @('-p'); workdir = $null; stdin = [string]$_ }) $null $null $null }
+    Check (@($same | Select-Object -Unique).Count -eq 3 -and (Read-Job (Join-Path $root ('queue\' + $same[0] + '.json'))).action.stdin -eq '1') 'jobs with the same name in the same second do not replace each other'
+    $oneOnly = $false
+    try { $null = New-JobCondition (Get-Date) 'C:/x' $null } catch { $oneOnly = $true }
+    Check $oneOnly 'two start conditions are refused, not half used'
+
+    # The times do not follow Windows' regional settings.
+    $oldCulture = [cultureinfo]::CurrentCulture
+    try {
+        $c1 = [cultureinfo]::new('da-DK'); $c1.DateTimeFormat.TimeSeparator = '.'
+        [cultureinfo]::CurrentCulture = $c1
+        $st = Get-Stamp; $at = (New-JobCondition (Get-Date) '' $null).at
+    } finally { [cultureinfo]::CurrentCulture = $oldCulture }
+    Check ($st -match '^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$' -and $at -match 'T\d\d:\d\d:\d\d$') 'times are written with colons in every region'
+
+    # A task made by an older Struo starts dispatcher.ps1 in Windows PowerShell 5.1.
+    $hbFile = Join-Path $root 'heartbeat.txt'
+    Remove-Item -LiteralPath $hbFile -Force
+    & $ps51 -NoProfile -ExecutionPolicy Bypass -File (Join-Path $scripts 'dispatcher.ps1') | Out-Null
+    Check (Test-Path -LiteralPath $hbFile) 'started in Windows PowerShell 5.1, the dispatcher goes on in PowerShell 7'
+
     # Clean-up: old finished jobs go with their logs, recent ones stay, the log file loses its old lines.
     $old = Get-Date
     foreach ($n in 'old1', 'new1') {
         [IO.File]::WriteAllText((Join-Path $root ('done\' + $n + '.json')), '{}', $utf8)
         foreach ($ext in '.out.txt', '.result.txt') { [IO.File]::WriteAllText((Join-Path $root ('logs\' + $n + $ext)), 'x', $utf8) }
     }
+    [IO.File]::WriteAllText((Join-Path $root 'logs\old1.b.out.txt'), 'x', $utf8)   # of another job, "old1.b"
     foreach ($f in (Get-ChildItem -LiteralPath $root -Recurse -File -Filter 'old1*')) { $f.LastWriteTime = $old.AddDays(-40) }
     [IO.File]::WriteAllText((Join-Path $root 'dispatcher.log'), ($old.AddDays(-40).ToString('yyyy-MM-dd') + ' 10:00:00 START old' + "`r`n" + $old.ToString('yyyy-MM-dd') + ' 10:00:00 START new' + "`r`n"), [Text.Encoding]::ASCII)
     $removed = Remove-OldJobs $root $old
     Check ($removed -eq 1 -and -not (Test-Path -LiteralPath (Join-Path $root 'done\old1.json'))) 'clean-up: a job finished 40 days ago is deleted'
     Check (-not (Test-Path -LiteralPath (Join-Path $root 'logs\old1.out.txt')) -and -not (Test-Path -LiteralPath (Join-Path $root 'logs\old1.result.txt'))) 'clean-up: its logs and answer go with it'
+    Check (Test-Path -LiteralPath (Join-Path $root 'logs\old1.b.out.txt')) 'clean-up: the logs of a job whose id starts the same way stay'
     Check ((Test-Path -LiteralPath (Join-Path $root 'done\new1.json')) -and (Test-Path -LiteralPath (Join-Path $root 'logs\new1.out.txt'))) 'clean-up: a recent job and its logs stay'
     $logText = [IO.File]::ReadAllText((Join-Path $root 'dispatcher.log'))
     Check ($logText -like '*START new*' -and $logText -notlike '*START old*') 'clean-up: the log file loses lines older than 30 days'

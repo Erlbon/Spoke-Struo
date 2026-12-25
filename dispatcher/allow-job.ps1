@@ -7,8 +7,7 @@ $root = Get-DispatcherDataRoot
 $path = Join-Path (Join-Path $root 'queue') ($Id + '.json')
 if (-not (Test-Path -LiteralPath $path)) { throw ('no queued job ' + $Id) }
 $job = Read-Job $path
-if (-not $job.needsAllow) { Write-Output ($Id + ' does not need Allow'); return }
-$job | Add-Member -NotePropertyName allowedAt -NotePropertyValue (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') -Force
-Write-Job $job $path
-Add-Content -LiteralPath (Join-Path $root 'dispatcher.log') -Encoding ASCII -Value ('{0} ALLOW {1}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $Id)
+if (-not (Test-JobNeedsAllow $job)) { Write-Output ($Id + ' does not need Allow'); return }
+if (-not (Update-Job $path @{ needsAllow = $true; allowedAt = (Get-Stamp) })) { throw ('no queued job ' + $Id) }
+Add-LogLine $root ('ALLOW ' + $Id)
 Write-Output ($Id + ' allowed')
