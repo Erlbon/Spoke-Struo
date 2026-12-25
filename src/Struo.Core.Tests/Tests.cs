@@ -137,6 +137,17 @@ namespace Struo.Core.Tests
         }
 
         [Fact]
+        public void SmallWheelMovementsAddUp()
+        {
+            var w = new WheelSteps();
+            Assert.Equal(3, w.Lines(120));
+            Assert.Equal(-6, w.Lines(-240));
+            Assert.Equal(new[] { 0, 1, 0, 1 }, new[] { w.Lines(20), w.Lines(20), w.Lines(30), w.Lines(10) });
+            Assert.Equal(0, w.Lines(30));
+            Assert.Equal(-1, w.Lines(-40)); // turning back does not first use up the rest
+        }
+
+        [Fact]
         public void PromptsAreOneLine()
         {
             string t = PictureFiles.AskToEdit(@"C:\a b.png", "bluer\r\nsky.", @"C:\in");
