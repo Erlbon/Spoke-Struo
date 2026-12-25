@@ -19,3 +19,6 @@ TestResults/
 
 # The Pictures panel's local build
 publish/
+
+# What pack.ps1 makes
+release/

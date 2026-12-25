@@ -4,7 +4,15 @@ Struo shows the pictures that your AI tools make, as soon as they are saved. It 
 
 *Struo* is Latin for "I build, I arrange".
 
-There is no download yet. To try Struo, [build it yourself](https://github.com/Erlbon/Spoke-Struo/blob/main/docs/DEVELOPING.md#build-and-test).
+## Download
+
+1. Install the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) (x64).
+2. Download the zip from the [latest release](https://github.com/Erlbon/Spoke-Struo/releases/latest).
+3. Unpack it, and double-click `Struo.exe`.
+
+The files are not signed, so Windows can show a warning the first time.
+
+The [jobs in the background](#jobs-in-the-background) work only together with Roda.
 
 ## Pictures
 
