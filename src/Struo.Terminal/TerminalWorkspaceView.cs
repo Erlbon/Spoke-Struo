@@ -116,7 +116,7 @@ public sealed class TerminalWorkspaceView : DockPanel
         if (Directory.Exists(raw))
         {
             _settings.WorkingDirectory = raw;
-            _host.SaveSettings("terminal", _settings);
+            Save();
         }
         else
         {
@@ -125,10 +125,17 @@ public sealed class TerminalWorkspaceView : DockPanel
         }
     }
 
+    /// <summary>A settings file that is busy or read-only must not stop a terminal from opening.</summary>
+    private void Save()
+    {
+        try { _host.SaveSettings("terminal", _settings); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _host.Status(Texts.Of("Something went wrong: {0}", ex.Message)); }
+    }
+
     private void AdjustFontSize(double delta)
     {
         _settings.FontSize = Math.Clamp(_settings.FontSize + delta, 9.0, 28.0);
-        _host.SaveSettings("terminal", _settings);
+        Save();
         foreach (TerminalPane pane in _panes)
         {
             pane.Control.FontSize = _settings.FontSize;
