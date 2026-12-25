@@ -62,7 +62,8 @@ try {
     'The window, both tabs and About are in Norwegian.'
 
     # Closing: Struo asks when the user has opened a program. Cancel keeps the window, OK closes it.
-    (Find-Text $window 'PowerShell').GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $window.FindFirst($tree::Descendants, [System.Windows.Automation.AndCondition]::new((Named 'PowerShell'),
+        [System.Windows.Automation.PropertyCondition]::new($auto::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button))).GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     Start-Sleep -Seconds 3
     function Answer-Question([string]$button) {
         $null = $struo.CloseMainWindow()
