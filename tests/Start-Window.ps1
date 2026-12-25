@@ -7,6 +7,8 @@ param(
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing, System.Windows.Forms
 
+Add-Type -Namespace Test -Name User32 -MemberDefinition '[DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr dialog, int id);
+[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, uint message, IntPtr w, IntPtr l);'
 $Exe = (Resolve-Path $Exe).Path
 $Pictures = (New-Item -ItemType Directory -Force $Pictures).FullName
 $data = Join-Path ([IO.Path]::GetTempPath()) "struo-$([guid]::NewGuid().ToString('N'))"
@@ -75,8 +77,9 @@ try {
         }
         if (-not $question) { throw 'Struo did not ask before it closed' }
         Save-Screen "close-question-$button"
-        $id = @{ cancel = '2'; ok = '1' }[$button]
-        $question.FindFirst($tree::Descendants, [System.Windows.Automation.PropertyCondition]::new($auto::AutomationIdProperty, $id)).GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+        # Windows' own message box: its buttons have the numbers 1 (OK) and 2 (Cancel). 0xF5 is a click.
+        $id = @{ cancel = 2; ok = 1 }[$button]
+        $null = [Test.User32]::PostMessage([Test.User32]::GetDlgItem([IntPtr]$question.Current.NativeWindowHandle, $id), 0xF5, [IntPtr]::Zero, [IntPtr]::Zero)
     }
     Answer-Question 'cancel'
     if ($struo.WaitForExit(3000)) { throw 'Struo closed after Cancel' }
