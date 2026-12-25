@@ -8,7 +8,9 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing, System.Windows.Forms
 
 Add-Type -Namespace Test -Name User32 -MemberDefinition '[DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr dialog, int id);
-[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, uint message, IntPtr w, IntPtr l);'
+[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, uint message, IntPtr w, IntPtr l);
+[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+[DllImport("user32.dll")] public static extern void mouse_event(uint flags, int x, int y, uint data, UIntPtr extra);'
 $Exe = (Resolve-Path $Exe).Path
 $Pictures = (New-Item -ItemType Directory -Force $Pictures).FullName
 $data = Join-Path ([IO.Path]::GetTempPath()) "struo-$([guid]::NewGuid().ToString('N'))"
@@ -97,6 +99,55 @@ try {
     $null = $struo.CloseMainWindow()
     if (-not $struo.WaitForExit(15000)) { throw 'Struo asked, or did not close, with only its own unused PowerShell open' }
     'Struo asks before it ends programs, and only then.'
+
+    # A picture is dragged with the mouse from the list, over the Terminal tab, to the terminal.
+    $inbox = (New-Item -ItemType Directory -Force (Join-Path $data 'my pictures')).FullName
+    $file = Join-Path $inbox 'cat one.png'
+    $b = [System.Drawing.Bitmap]::new(64, 64); $b.Save($file); $b.Dispose()
+    @{ pictures = @{ Inbox = $inbox; Folders = @() } } | ConvertTo-Json -Depth 4 | Set-Content (Join-Path $data 'settings.json')
+    $struo = [Diagnostics.Process]::Start($start)
+    for ($i = 0; $i -lt 60 -and $struo.MainWindowHandle -eq 0; $i++) { Start-Sleep -Milliseconds 500; $struo.Refresh() }
+    $window = $auto::FromHandle($struo.MainWindowHandle)
+    $null = Find-Text $window 'cat one.png'
+    Start-Sleep -Seconds 1
+    function Find-Kind([string]$kind, [string]$name) {
+        $is = [System.Windows.Automation.PropertyCondition]::new($auto::ControlTypeProperty, [System.Windows.Automation.ControlType]::$kind)
+        $window.FindFirst($tree::Descendants, $(if ($name) { [System.Windows.Automation.AndCondition]::new((Named $name), $is) } else { $is }))
+    }
+    function Move-Mouse($x, $y) {
+        $from = [System.Windows.Forms.Cursor]::Position
+        foreach ($n in 1..20) {
+            $null = [Test.User32]::SetCursorPos($from.X + ($x - $from.X) * $n / 20, $from.Y + ($y - $from.Y) * $n / 20)
+            [Test.User32]::mouse_event(1, 0, 0, 0, [UIntPtr]::Zero)
+            Start-Sleep -Milliseconds 25
+        }
+    }
+    $terminal = Find-Kind TabItem 'Terminal'
+    # Opened once first, so that its PowerShell is ready, then back to the pictures.
+    $terminal.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Start-Sleep -Seconds 4
+    (Find-Kind TabItem 'Bilder').GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Start-Sleep -Seconds 1
+    $tile = (Find-Kind ListItem).Current.BoundingRectangle
+    $header = $terminal.Current.BoundingRectangle
+    $all = $window.Current.BoundingRectangle
+    Move-Mouse ($tile.X + $tile.Width / 2) ($tile.Y + $tile.Height / 2)
+    [Test.User32]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero)   # the left button down
+    try {
+        Move-Mouse ($header.X + $header.Width / 2) ($header.Y + $header.Height / 2)
+        Start-Sleep -Milliseconds 700
+        Move-Mouse ($all.X + $all.Width / 2) ($all.Y + $all.Height / 2)
+        Start-Sleep -Milliseconds 500
+    }
+    finally { [Test.User32]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero) }   # and up
+    Start-Sleep -Seconds 2
+    Save-Screen 'picture-dropped'
+    Set-Clipboard 'nothing yet'
+    (Find-Kind Button 'Kopier').GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()   # no selection: the whole terminal
+    Start-Sleep -Seconds 1
+    $typed = (Get-Clipboard -Raw) -replace '\r?\n', ''
+    if (-not $typed.Contains("`"$file`"")) { throw "The terminal does not show the path of the dropped picture: $typed" }
+    'A picture dragged to a terminal types its path.'
 }
 finally {
     Save-Screen 'last'

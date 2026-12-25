@@ -5,7 +5,7 @@
     <Nullable>disable</Nullable>
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
-    <Version>0.1.1</Version>
+    <Version>0.1.2</Version>
   </PropertyGroup>
   <ItemGroup>
     <!-- Shown in About. In universal time, so that it does not depend on where it is built. -->

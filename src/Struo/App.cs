@@ -93,7 +93,14 @@ namespace Struo
             else
             {
                 var tabs = new TabControl();
-                foreach (IStruoModule m in modules) tabs.Items.Add(new TabItem { Header = m.Title, Content = ViewOf(m) });
+                foreach (IStruoModule m in modules)
+                {
+                    var tab = new TabItem { Header = m.Title, Content = ViewOf(m), AllowDrop = true };
+                    // A file dragged over a tab opens it, so that a picture can go to a terminal. The tab itself takes no files.
+                    tab.DragEnter += (s, e) => { if (e.Data.GetDataPresent(DataFormats.FileDrop)) tabs.SelectedItem = tab; };
+                    tab.DragOver += (s, e) => { e.Effects = DragDropEffects.None; e.Handled = true; };
+                    tabs.Items.Add(tab);
+                }
                 root.Children.Add(tabs);
             }
             Content = root;
