@@ -66,6 +66,9 @@ public sealed class WpfTerminalControl : FrameworkElement, IDisposable
 
     public event Action<string>? StatusMessage;
 
+    /// <summary>True once the user has typed or pasted something here.</summary>
+    public bool HadInput { get; private set; }
+
     public TerminalEngineSession Session => _session;
 
     public double FontSize
@@ -113,6 +116,7 @@ public sealed class WpfTerminalControl : FrameworkElement, IDisposable
         if (!string.IsNullOrEmpty(text))
         {
             ClearSelection();
+            HadInput = true;
             _session.SendPaste(text);
         }
     }
@@ -326,6 +330,7 @@ public sealed class WpfTerminalControl : FrameworkElement, IDisposable
             TerminalModifiers termMods = MapModifiers(mods);
             if (_session.SendKey(keyId, termMods, text: null, unshiftedCodepoint: unshiftedCodepoint))
             {
+                HadInput = true;
                 ClearSelection();
                 e.Handled = true;
                 return;
@@ -346,6 +351,7 @@ public sealed class WpfTerminalControl : FrameworkElement, IDisposable
                 return;
             }
             ClearSelection();
+            HadInput = true;
             _session.SendText(e.Text);
             e.Handled = true;
             return;

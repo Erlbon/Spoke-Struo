@@ -13,7 +13,7 @@ using Struo.Core;
 
 namespace Struo.Terminal;
 
-public sealed class TerminalWorkspaceView : DockPanel
+public sealed class TerminalWorkspaceView : DockPanel, IRunsPrograms
 {
     private readonly IStruoHost _host;
     private readonly TerminalSettings _settings;
@@ -98,7 +98,7 @@ public sealed class TerminalWorkspaceView : DockPanel
         {
             if (_panes.Count == 0)
             {
-                AddPane(StruoTerminalPreset.PowerShell);
+                AddPane(StruoTerminalPreset.PowerShell, byItself: true);
             }
         };
 
@@ -109,6 +109,10 @@ public sealed class TerminalWorkspaceView : DockPanel
 
         Dispatcher.ShutdownStarted += (_, _) => DisposeAll();
     }
+
+    /// <summary>The PowerShell that the tab opens by itself counts only after the user has typed in it.</summary>
+    public IReadOnlyList<string> StillRunning() =>
+        _panes.Where(p => p.IsRunning && (!p.ByItself || p.Control.HadInput)).Select(p => p.ProgramName).ToList();
 
     private void PersistWorkingDirectory()
     {
@@ -148,14 +152,14 @@ public sealed class TerminalWorkspaceView : DockPanel
         RebuildLayout();
     }
 
-    private void AddPane(StruoTerminalPreset preset)
+    private void AddPane(StruoTerminalPreset preset, bool byItself = false)
     {
         PersistWorkingDirectory();
         TerminalLaunchSpec spec = TerminalCommandBuilder.ForStruoPreset(preset, _settings.WorkingDirectory);
         var pane = new TerminalPane(spec, _settings.FontSize,
             onFocus: SetActivePane,
             onClose: ClosePane,
-            onStatus: msg => Dispatcher.BeginInvoke(() => _host.Status(msg)));
+            onStatus: msg => Dispatcher.BeginInvoke(() => _host.Status(msg))) { ByItself = byItself };
 
         _panes.Add(pane);
         SetActivePane(pane);
@@ -327,6 +331,8 @@ public sealed class TerminalWorkspaceView : DockPanel
         public Border Root { get; }
         public WpfTerminalControl Control => _control;
         public string Title => _titleText.Text;
+        public string ProgramName => _spec.DisplayName;
+        public bool ByItself { get; set; }
         public bool IsRunning => _session.IsRunning;
 
         public TerminalPane(
@@ -443,6 +449,7 @@ public sealed class TerminalWorkspaceView : DockPanel
 
         private void Restart()
         {
+            ByItself = false;
             double size = _control.FontSize;
             _control.Dispose();
             _session.Dispose();

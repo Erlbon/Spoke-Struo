@@ -34,6 +34,8 @@ namespace Struo.Core
             ["Terminal"] = "Terminal",
             ["Keep on top"] = "Hold øverst",
             ["About"] = "Om",
+            ["Close Struo"] = "Lukk Struo",
+            ["These programs are still running in Struo: {0}.\n\nIf you close Struo, they end, and you can lose unsaved work."] = "Disse programmene kjører fortsatt i Struo: {0}.\n\nHvis du lukker Struo, avsluttes de, og du kan miste arbeid som ikke er lagret.",
 
             // The Pictures tab
             ["No preview"] = "Ingen forhåndsvisning",
