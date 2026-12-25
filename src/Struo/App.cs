@@ -1,5 +1,6 @@
 // Spoke-Struo. Licensed under the Apache License 2.0.
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -33,6 +34,7 @@ namespace Struo
                 e.Handled = true;
             };
             var window = new MainWindow(new SettingsStore(data), Modules());
+            app.SessionEnding += (s, e) => window.AskBeforeClosing = false; // Windows shuts down: a question would only hold it up
             ThreadPool.RegisterWaitForSingleObject(show, (s, t) => window.Dispatcher.BeginInvoke(() =>
             {
                 if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
@@ -54,6 +56,8 @@ namespace Struo
     internal sealed class MainWindow : Window, IStruoHost
     {
         private readonly SettingsStore _store;
+        private readonly List<IRunsPrograms> _running = new List<IRunsPrograms>();
+        public bool AskBeforeClosing { get; set; } = true;
         private readonly TextBlock _status = new TextBlock { Margin = new Thickness(12, 5, 12, 8), Opacity = 0.75, TextTrimming = TextTrimming.CharacterEllipsis };
 
         public MainWindow(SettingsStore store, IStruoModule[] modules)
@@ -85,22 +89,38 @@ namespace Struo
             var root = new DockPanel();
             DockPanel.SetDock(bottom, Dock.Bottom);
             root.Children.Add(bottom);
-            if (modules.Length == 1) root.Children.Add((UIElement)modules[0].CreateView(this));
+            if (modules.Length == 1) root.Children.Add(ViewOf(modules[0]));
             else
             {
                 var tabs = new TabControl();
-                foreach (IStruoModule m in modules) tabs.Items.Add(new TabItem { Header = m.Title, Content = m.CreateView(this) });
+                foreach (IStruoModule m in modules) tabs.Items.Add(new TabItem { Header = m.Title, Content = ViewOf(m) });
                 root.Children.Add(tabs);
             }
             Content = root;
             SourceInitialized += (s, e) => WindowIcon.Follow(this);
             Closing += (s, e) =>
             {
+                if (AskBeforeClosing && !MayEndPrograms()) { e.Cancel = true; return; }
                 Rect r = WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;
                 if (r.IsEmpty) return;
                 try { _store.Save("window", new WindowPlace { Left = r.Left, Top = r.Top, Width = r.Width, Height = r.Height, OnTop = Topmost }); }
                 catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { }
             };
+        }
+
+        private UIElement ViewOf(IStruoModule module)
+        {
+            object view = module.CreateView(this);
+            if (view is IRunsPrograms runs) _running.Add(runs);
+            return (UIElement)view;
+        }
+
+        private bool MayEndPrograms()
+        {
+            string[] names = _running.SelectMany(r => r.StillRunning()).Distinct().ToArray();
+            return names.Length == 0 || MessageBox.Show(this,
+                Texts.Of("These programs are still running in Struo: {0}.\n\nIf you close Struo, they end, and you can lose unsaved work.", string.Join(", ", names)),
+                Texts.Of("Close Struo"), MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK;
         }
 
         public T LoadSettings<T>(string id) where T : class, new() => _store.Load<T>(id);

@@ -7,6 +7,8 @@ param(
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing, System.Windows.Forms
 
+Add-Type -Namespace Test -Name User32 -MemberDefinition '[DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr dialog, int id);
+[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, uint message, IntPtr w, IntPtr l);'
 $Exe = (Resolve-Path $Exe).Path
 $Pictures = (New-Item -ItemType Directory -Force $Pictures).FullName
 $data = Join-Path ([IO.Path]::GetTempPath()) "struo-$([guid]::NewGuid().ToString('N'))"
@@ -60,6 +62,41 @@ try {
         [System.Windows.Automation.PropertyCondition]::new($auto::ProcessIdProperty, $struo.Id)) 'Send tilbakemelding...'
     Save-Screen 'about-window'
     'The window, both tabs and About are in Norwegian.'
+
+    # Closing: Struo asks when the user has opened a program. Cancel keeps the window, OK closes it.
+    $window.FindFirst($tree::Descendants, [System.Windows.Automation.AndCondition]::new((Named 'PowerShell'),
+        [System.Windows.Automation.PropertyCondition]::new($auto::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button))).GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Start-Sleep -Seconds 3
+    function Answer-Question([string]$button) {
+        $null = $struo.CloseMainWindow()
+        for ($i = 0; $i -lt 20; $i++) {
+            Start-Sleep -Milliseconds 500
+            $question = $auto::RootElement.FindFirst($tree::Descendants, [System.Windows.Automation.AndCondition]::new((Named 'Lukk Struo'),
+                [System.Windows.Automation.PropertyCondition]::new($auto::ProcessIdProperty, $struo.Id)))
+            if ($question) { break }
+        }
+        if (-not $question) { throw 'Struo did not ask before it closed' }
+        Save-Screen "close-question-$button"
+        # Windows' own message box: its buttons have the numbers 1 (OK) and 2 (Cancel). 0xF5 is a click.
+        $id = @{ cancel = 2; ok = 1 }[$button]
+        $null = [Test.User32]::PostMessage([Test.User32]::GetDlgItem([IntPtr]$question.Current.NativeWindowHandle, $id), 0xF5, [IntPtr]::Zero, [IntPtr]::Zero)
+    }
+    Answer-Question 'cancel'
+    if ($struo.WaitForExit(3000)) { throw 'Struo closed after Cancel' }
+    Answer-Question 'ok'
+    if (-not $struo.WaitForExit(15000)) { throw 'Struo did not close after OK' }
+
+    # The PowerShell that the Terminal tab opens by itself, not used: no question.
+    $struo = [Diagnostics.Process]::Start($start)
+    for ($i = 0; $i -lt 60 -and $struo.MainWindowHandle -eq 0; $i++) { Start-Sleep -Milliseconds 500; $struo.Refresh() }
+    $window = $auto::FromHandle($struo.MainWindowHandle)
+    $tab = $window.FindFirst($tree::Descendants, [System.Windows.Automation.AndCondition]::new((Named 'Terminal'),
+        [System.Windows.Automation.PropertyCondition]::new($auto::ControlTypeProperty, [System.Windows.Automation.ControlType]::TabItem)))
+    $tab.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Start-Sleep -Seconds 4
+    $null = $struo.CloseMainWindow()
+    if (-not $struo.WaitForExit(15000)) { throw 'Struo asked, or did not close, with only its own unused PowerShell open' }
+    'Struo asks before it ends programs, and only then.'
 }
 finally {
     Save-Screen 'last'

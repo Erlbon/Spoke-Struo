@@ -1,4 +1,6 @@
-New in 0.1.0: the first release of Struo. It shows the pictures that your AI tools make, and opens AI tools in terminals.
+New in 0.1.1: Struo asks before it closes when programs are still running in its terminals.
+
+Struo shows the pictures that your AI tools make, and opens AI tools in terminals.
 
 - **Pictures:** a new picture shows as soon as it is saved. Buttons copy a request for a new picture, a change or another version. You can copy a picture into your project.
 - **Terminal:** open Claude Code, the Antigravity CLI (`agy`) or PowerShell, side by side or one above the other.
@@ -11,7 +13,7 @@ New in 0.1.0: the first release of Struo. It shows the pictures that your AI too
 ## Start
 
 1. Install the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) (x64).
-2. Download `Spoke-Struo-0.1.0-win-x64.zip`, and unpack it.
+2. Download `Spoke-Struo-0.1.1-win-x64.zip`, and unpack it.
 3. Double-click `Struo.exe`.
 
 You install the AI tools and sign in to them yourself.
@@ -19,6 +21,6 @@ You install the AI tools and sign in to them yourself.
 ## Things to know
 
 - This is an early version.
-- If you close Struo, the programs in its terminals end at once. Struo does not ask first.
+- If you close Struo, the programs in its terminals end. Struo asks first when a program is still running.
 - Before each release, GitHub opens the window on Windows. The AI tools are not tested there.
 - The files are not signed, so Windows can show a warning the first time. `SHA256SUMS` holds the checksum.

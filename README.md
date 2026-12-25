@@ -40,7 +40,7 @@ The window is in Norwegian when Windows is in Norwegian. In all other languages 
 
 Open Claude Code, the Antigravity CLI (`agy`) or PowerShell in a terminal, side by side or one above the other. You must install Claude Code and `agy` yourself.
 
-If you close a terminal, the program in it ends.
+If you close a terminal or Struo, the programs in it end. Struo asks first when a program is still running.
 
 ## Jobs in the background
 
