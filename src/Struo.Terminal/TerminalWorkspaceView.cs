@@ -8,6 +8,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
+using Quadrum.Terminal;
 using Roda.TerminalCore;
 using Struo.Core;
 
@@ -492,7 +493,8 @@ public sealed class TerminalWorkspaceView : DockPanel, IRunsPrograms
         {
             var c = new WpfTerminalControl(session, fontSize);
             c.GotKeyboardFocus += (_, _) => _onFocus(this);
-            c.StatusMessage += _onStatus;
+            c.TextForFiles = PictureFiles.ForTerminal;
+            c.ClipboardBusy += paste => _onStatus(paste ? Texts.Of("Could not paste: the clipboard is busy.") : Texts.Of("Could not copy: the clipboard is busy."));
             return c;
         }
 

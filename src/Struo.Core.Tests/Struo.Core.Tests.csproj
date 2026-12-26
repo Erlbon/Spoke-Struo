@@ -7,6 +7,5 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Struo.Core\Struo.Core.csproj" />
-    <ProjectReference Include="..\Roda.TerminalCore\Roda.TerminalCore.csproj" />
   </ItemGroup>
 </Project>

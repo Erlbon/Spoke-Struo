@@ -1,4 +1,5 @@
-# Builds the files of a release into .\release: the zip, and SHA256SUMS with its checksum. Needs the .NET 10 SDK and PowerShell 7.
+# Builds the files of a release into .\release: the zip, and SHA256SUMS with its checksum. Needs the .NET 10 SDK,
+# PowerShell 7, and Spoke-Quadrum in the folder beside this one.
 # The zip holds the window and the background scripts. Roda's Spokes page unpacks it into <Roda folder>\Spokes\Struo, and Roda
 # starts dispatcher\install.ps1 from there: keep both names.
 $ErrorActionPreference = 'Stop'
@@ -16,7 +17,7 @@ Copy-Item dispatcher\*.ps1 "$dir\dispatcher" -Exclude statusline-dump.ps1
 Copy-Item dispatcher\adapters\*.ps1 "$dir\dispatcher\adapters"
 Copy-Item dispatcher\browsers\*.ps1 "$dir\dispatcher\browsers"
 Copy-Item README.md, LICENSE, THIRD-PARTY-NOTICES.md $dir
-Copy-Item src\Roda.TerminalCore\Upstream\THIRD-PARTY-NOTICES.txt "$dir\THIRD-PARTY-NOTICES-terminal.txt"
+Copy-Item ..\Spoke-Quadrum\src\Roda.TerminalCore\Upstream\THIRD-PARTY-NOTICES.txt "$dir\THIRD-PARTY-NOTICES-terminal.txt"
 Compress-Archive $dir "release\$name.zip"
 Remove-Item $dir -Recurse
 

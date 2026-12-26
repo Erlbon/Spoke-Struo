@@ -11,12 +11,25 @@ Why it is made this way: [DESIGN.md](DESIGN.md). What was measured with each AI 
 | `src/Struo` | The window, `Struo.exe` |
 | `src/Struo.Core` | Settings, and the watcher that finds new pictures |
 | `src/Struo.Pictures` | The Pictures tab |
-| `src/Struo.Terminal` | The Terminal tab |
-| `src/Roda.TerminalCore` | The terminal engine |
+| `src/Struo.Terminal` | The Terminal tab. The terminal itself is in Spoke-Quadrum |
 | `roda/struo.json` | Tells Roda's AI room about Struo's window. Copy it to Roda's `AiClients` folder. This is not tried yet |
 
 Each tab is a module (`IStruoModule` in `src/Struo.Core/Module.cs`). To add one, put it in the list in `src/Struo/App.cs`.
 Each module has its own section in `settings.json`.
+
+## Build
+
+The terminal comes from [Spoke-Quadrum](https://github.com/Erlbon/Spoke-Quadrum). Quadrum, Compitum and Struo all use that one, so
+fix it there. Put both repositories in the same folder, with these names:
+
+```powershell
+git clone https://github.com/Erlbon/Spoke-Quadrum.git
+git clone https://github.com/Erlbon/Spoke-Struo.git
+cd Spoke-Struo
+dotnet build src/Struo/Struo.csproj
+```
+
+GitHub builds with a fixed commit of Spoke-Quadrum. After a change there, change its commit in `.github/workflows/release.yml`.
 
 ## The language
 
@@ -30,7 +43,7 @@ The window follows the display language of Windows. The variable `STRUO_LANGUAGE
 The dispatcher runs jobs. A job is a condition (a time, a file that appears, a process that ends, or none) and a command line.
 Roda works without the dispatcher, and the dispatcher works without Roda.
 
-It needs Windows PowerShell 5.1 on Windows 11 x64. It does not need administrator rights.
+It needs PowerShell 7.5 or newer on 64-bit Windows. It does not need administrator rights.
 
 | File | What it does |
 |---|---|
