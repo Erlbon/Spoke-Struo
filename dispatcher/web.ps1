@@ -9,7 +9,7 @@
 #   Read        the same for the page that is open now ($null: it cannot)
 #   Show        shows the page that is open now to you, in a window ($null: it cannot)
 #   Stop        ends the browser
-# Which one: "browser" in <data folder>\web\settings.json, else the first of hamam and playwright that is installed, else plain.
+# Which one: "browser" in <data folder>\web\settings.json, else the first of hamam, agent-browser and playwright that is installed, else plain.
 #
 # What stops an AI tool from going round in circles is here, not in the tool:
 #   - a page that checks for robots is never tried again: it is shown to you, and the answer waits until you have finished the check;

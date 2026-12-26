@@ -40,7 +40,12 @@ function Start-Ab([switch]$Window) {
     if ($p.ExitCode -ne 0) { throw "agent-browser could not open the browser (exit code $($p.ExitCode))" }
 }
 
-function Read-AbPage { return @{ url = (Invoke-Ab get url); title = (Invoke-Ab get title); status = $null; text = (Invoke-Ab read) } }
+function Read-AbPage {
+    # The main part of the page when it has one; the whole page, with its menus, costs about half as much again.
+    $text = try { Invoke-Ab get text main } catch { '' }
+    if ($text.Length -lt 200) { $text = Invoke-Ab read }
+    return @{ url = (Invoke-Ab get url); title = (Invoke-Ab get title); status = $null; text = $text }
+}
 
 $WebBrowsers['agent-browser'] = @{
     Installed = { [bool](Find-AgentBrowser) }

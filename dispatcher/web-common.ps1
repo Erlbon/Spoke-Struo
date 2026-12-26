@@ -15,7 +15,7 @@ function Select-WebBrowser([uri]$Address) {
     if ($Address -and ($Address.AbsolutePath -match '\.(json|xml|txt|csv|md)$' -or $Address.Query -match '[?&](fo|format|f|output)=(json|xml|yaml|csv)\b' -or $Address.Host -like 'api.*')) { return 'plain' }
     $want = [string]$script:WebSettings.browser
     if ($want -and $WebBrowsers.ContainsKey($want) -and (& $WebBrowsers[$want].Installed)) { return $want }
-    foreach ($n in 'hamam', 'playwright') { if ($WebBrowsers.ContainsKey($n) -and (& $WebBrowsers[$n].Installed)) { return $n } }
+    foreach ($n in 'hamam', 'agent-browser', 'playwright') { if ($WebBrowsers.ContainsKey($n) -and (& $WebBrowsers[$n].Installed)) { return $n } }
     return 'plain'
 }
 

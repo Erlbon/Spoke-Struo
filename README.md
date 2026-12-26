@@ -69,9 +69,10 @@ Struo uses a browser that you install yourself. It works without one too, but th
 | Browser | How to install it |
 |---|---|
 | [Hamam](https://github.com/ecfc2015/hamam-browser-dev-docs) | Download the portable zip, and unpack it into `%USERPROFILE%\.spoke-struo\browsers\hamam` |
+| [agent-browser](https://github.com/vercel-labs/agent-browser) | Install [Node.js](https://nodejs.org), and then run `npm install -g agent-browser`. It uses the Edge browser in Windows |
 | [Playwright CLI](https://github.com/microsoft/playwright-cli) | Install [Node.js](https://nodejs.org), and then run `npm install -g @playwright/cli`. It uses the Edge browser in Windows |
 
-If both are there, Struo uses Hamam. The browser has a profile of its own, without your accounts.
+If more than one is there, Struo uses the first one in this table. The browser has a profile of its own, without your accounts.
 
 ## Privacy
 
