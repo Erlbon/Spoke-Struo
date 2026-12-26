@@ -1,0 +1,37 @@
+name: Web tool with real browsers
+
+# Reads a few real pages through each browser that the web tool can use. It is apart from the release: a site that is down, or a
+# browser that has moved, must not stop one.
+on:
+  pull_request:
+    paths: ['dispatcher/web*.ps1', 'dispatcher/browsers/**', 'dispatcher/tests/browser-test.ps1', '.github/workflows/browsers.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [hamam, playwright]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Get Hamam 1.1.2
+        if: matrix.browser == 'hamam'
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://github.com/ecfc2015/hamam-browser-dev-docs/releases/download/v1.1.2/HamamBrowser_v1.1.2_Windows_x64.zip -OutFile "$env:RUNNER_TEMP/h.zip"
+          if ((Get-FileHash "$env:RUNNER_TEMP/h.zip").Hash -ne '0CB3265B7F822094CE6A5E58DACC5DB4416AF0780E0C2F0E63C093E231B3723F') { throw 'Hamam: another file than the one that was tested' }
+          Expand-Archive "$env:RUNNER_TEMP/h.zip" "$env:RUNNER_TEMP/hamam"
+          "HAMAM_PATH=$((Get-ChildItem "$env:RUNNER_TEMP/hamam" -Recurse -Filter HamamBrowser.exe)[0].FullName)" >> $env:GITHUB_ENV
+      - name: Get Playwright CLI
+        if: matrix.browser == 'playwright'
+        run: npm install -g @playwright/cli@0.1.27
+      - name: Read pages
+        shell: pwsh
+        run: ./dispatcher/tests/browser-test.ps1 -Browser ${{ matrix.browser }}

@@ -191,7 +191,8 @@ try {
     # $scripts = a copy of the scripts; $root = the data folder they use (the dispatcher folder under STRUO_HOME).
     $scripts = Join-Path $tmp 'scripts'
     New-Item -ItemType Directory -Force -Path $scripts, (Join-Path $scripts 'adapters') | Out-Null
-    foreach ($f in 'common.ps1', 'quota-limit.ps1', 'dispatcher.ps1', 'runjob.ps1', 'enqueue-claude.ps1', 'allow-job.ps1', 'cancel-job.ps1') { Copy-Item -LiteralPath (Join-Path $src $f) -Destination $scripts }
+    foreach ($f in 'common.ps1', 'quota-limit.ps1', 'dispatcher.ps1', 'runjob.ps1', 'enqueue-claude.ps1', 'allow-job.ps1', 'cancel-job.ps1', 'web.ps1', 'web-common.ps1') { Copy-Item -LiteralPath (Join-Path $src $f) -Destination $scripts }
+    Copy-Item -LiteralPath (Join-Path $src 'browsers') -Destination $scripts -Recurse
     foreach ($f in 'claude-code.ps1', 'agy.ps1') { Copy-Item -LiteralPath (Join-Path $src ('adapters\' + $f)) -Destination (Join-Path $scripts 'adapters') }
     $env:STRUO_HOME = Join-Path $tmp 'home'
     $root = Join-Path $env:STRUO_HOME 'dispatcher'
@@ -474,6 +475,8 @@ $out.Flush()
     $ej = [IO.File]::ReadAllText((Join-Path $root ('queue\' + $idQ1 + '.json'))) | ConvertFrom-Json
     Check ($ej.agent -eq 'agy' -and $ej.needsAllow -eq $true -and $ej.action.stdin -eq 'hi' -and $ej.timeLimitMinutes -eq 30) 'enqueue-agy: an agy job that needs Allow, the prompt in stdin as plain text'
     Check ((($ej.action.args -join ' ') -like '*--mode plan*') -and (($ej.action.args -join ' ') -like '*--model claude-sonnet-5-5-low*')) 'enqueue-agy: mode and model are in the command line'
+    $idB = & $psExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $scripts 'enqueue-claude.ps1') -Name web -Prompt 'hi' -AllowWeb
+    Check ((Read-Job (Join-Path $root ('queue\' + $idB + '.json'))).allowWeb -eq $true -and -not $ej.PSObject.Properties['allowWeb']) 'enqueue: -AllowWeb is written into the job, and only when it is asked for'
     Check ($ej.quotaLimit.source -eq 'agy-claude' -and $ej.quotaLimit.weekMaxPercent -eq 90) 'enqueue-agy: the limit reads the quota group that was asked for'
     Check ((Get-JobTimeLimitMinutes ([pscustomobject]@{ agent = 'agy' })) -eq 120) 'time limit: an agy job with none gets 120 minutes'
 

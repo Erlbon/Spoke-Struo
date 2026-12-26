@@ -28,6 +28,10 @@ jobs:
         run: |
           "PowerShell $($PSVersionTable.PSVersion)"
           ./dispatcher/tests/adapter-tests.ps1
+      - name: Test the web tool
+        if: always()
+        shell: pwsh
+        run: ./dispatcher/tests/web-tests.ps1
 
   test:
     runs-on: windows-latest

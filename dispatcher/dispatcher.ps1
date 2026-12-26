@@ -19,6 +19,7 @@ if (-not (Test-PowerShellVersion)) {
 . (Join-Path $scripts 'adapters\claude-code.ps1')
 . (Join-Path $scripts 'adapters\agy.ps1')
 . (Join-Path $scripts 'quota-limit.ps1')
+. (Join-Path $scripts 'web-common.ps1')
 $root = Get-DispatcherDataRoot
 $maxRunning = 2
 
@@ -98,6 +99,8 @@ try {
 
     $removed = Remove-OldJobs $root (Get-Date)
     if ($removed -gt 0) { Write-Log ('CLEANED ' + $removed + ' finished jobs older than ' + $script:KeepDays + ' days') }
+
+    try { Stop-IdleWebBrowser } catch { Write-Log ('ERROR web browser: ' + $_.Exception.Message) }
 
     # 1. Running jobs whose wrapper process vanished without writing a result: mark them lost.
     foreach ($f in Get-ChildItem -LiteralPath (Join-Path $root 'running') -Filter '*.json' -ErrorAction SilentlyContinue) {
