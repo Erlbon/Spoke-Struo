@@ -45,6 +45,9 @@ It needs Windows PowerShell 5.1 on Windows 11 x64. It does not need administrato
 | `cancel-job.ps1` | Cancels a job that has not started |
 | `quota-limit.ps1` | Holds a job until its usage limit is met. It needs a reading that is less than an hour old |
 | `common.ps1` | The data folder and the job files, for all the scripts |
+| `web.ps1` | Reads a web page as short text, for any AI tool: as a command, or as a tool server (MCP) with one tool. It stops at a check for robots and waits for you |
+| `web-common.ps1` | Chooses the browser, gives a job the web tool, and ends a browser that has no work |
+| `browsers/` | One file for each browser that `web.ps1` can use. The top of `web.ps1` says what a file must give |
 | `statusline-dump.ps1` | Writes what Claude Code sends to its status line to a file |
 | `adapters/` | For each AI tool: how to start it, and how to read its answer and its usage |
 
@@ -75,6 +78,9 @@ dotnet test src\Struo.Core.Tests
 .\dispatcher\tests\adapter-tests.ps1               # the scripts, with stand-ins for claude and agy
 .\tests\Start-Window.ps1 -Exe publish\Struo.exe -Pictures pictures   # opens the window in Norwegian and takes pictures
 ```
+
+`dispatcher\tests\web-tests.ps1` tests the web tool with a stand-in browser. `browser-test.ps1` reads real pages through a real
+browser; GitHub runs it for each browser when the web tool changes (`.github/workflows/browsers.yml`).
 
 The scripts run in PowerShell 7. `install.ps1`, `uninstall.ps1`, `common.ps1`, the start of `dispatcher.ps1` and the status
 line must also run in Windows PowerShell 5.1: Roda and older settings start them with it. Read every JSON file with
