@@ -18,8 +18,12 @@ function Open-Pw([string]$Url, [switch]$Window) {
     # The address goes in through a script, not the command line: playwright-cli is a .cmd file, and cmd would act on an & in it.
     $a = @('open', 'about:blank', "--browser=$(if ($script:WebSettings.playwrightBrowser) { $script:WebSettings.playwrightBrowser } else { 'msedge' })", '--persistent', "--profile=$script:PwProfile", '--idle-timeout=600000')
     if ($Window) { $a += '--headed' }
-    $null = Invoke-Pw @a
-    [IO.File]::WriteAllText((Join-Path (Get-WebFolder) 'playwright-open.txt'), $(if ($Window) { 'window' } else { 'hidden' }))
+    # Started through Windows' shell, so that the browser it leaves running does not hold on to the output of the AI tool that asked:
+    # that tool would wait for it. The arguments are fixed ones, never an address.
+    $exe = (Get-Command playwright-cli -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+    $p = Start-Process -FilePath $exe -ArgumentList ((@('-s=struo') + $a | ForEach-Object { if ($_ -match ' ') { "`"$_`"" } else { $_ } }) -join ' ') -WorkingDirectory (Get-WebFolder) -WindowStyle Hidden -PassThru
+    if (-not $p.WaitForExit(60000)) { $p | Stop-Process -Force; throw 'Playwright did not start in 60 seconds' }
+    if ($p.ExitCode -ne 0) { throw "Playwright could not open the browser (exit code $($p.ExitCode))" }
     Move-Pw $Url
 }
 
