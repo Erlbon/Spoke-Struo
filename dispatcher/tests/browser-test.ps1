@@ -19,6 +19,7 @@ function Read-Web([string]$what, [scriptblock]$good) {
 Read-Web 'first page, with the start' { param($o, $c) $c -eq 0 -and $o -like '*Struo 0.1.2*' } -Url 'https://github.com/Erlbon/Spoke-Struo/releases'
 Read-Web 'find on a long page' { param($o, $c) $c -eq 0 -and $o -like '*DateTimeOffset*time(s)*' } -Url 'https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.utility/convertfrom-json' -Find DateTimeOffset
 Read-Web 'a page that fills in late, with & in the address' { param($o, $c) $c -eq 0 -and $o -like '*PowerShell.Utility*' } -Url 'https://learn.microsoft.com/en-us/search/?terms=ConvertFrom-Json%20DateKind&category=Reference' -Find 'PowerShell.Utility'
+Read-Web 'the next page, short' { param($o, $c) $c -eq 0 -and $o -like '*World War II*' } -Url 'https://www.archives.gov/research/military/ww2'
 Read-Web 'loc.gov: the text, or a stop' { param($o, $c) ($c -eq 3 -and $o -like 'NEEDS YOU*') -or ($c -eq 0 -and $o -like '*Midway*') } -Url 'https://www.loc.gov/search/?q=battle+of+midway'
 Read-Web 'loc.gov again' { param($o, $c) $o -like 'REFUSED*' -or $c -eq 0 } -Url 'https://www.loc.gov/search/?q=midway'
 . (Join-Path (Split-Path -Parent $web) 'common.ps1'); . (Join-Path (Split-Path -Parent $web) 'adapters\claude-code.ps1'); . (Join-Path (Split-Path -Parent $web) 'web-common.ps1')
