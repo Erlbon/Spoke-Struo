@@ -252,6 +252,7 @@ $out.Flush()
     Check (Wait-Done $id3) 'after Allow the Claude Code job starts and ends'
     $d = [IO.File]::ReadAllText((Join-Path $root ('done\' + $id3 + '.json'))) | ConvertFrom-Json
     Check ($d.state -eq 'done' -and $d.result.sessionId -eq 'fake-1') 'the done record has state done and the session id'
+    Check ($d.result.folder -and (Test-Path -LiteralPath $d.result.folder -PathType Container)) 'the done record says which folder the session ran in'
     $answer = [IO.File]::ReadAllText((Join-Path $root ('logs\' + $id3 + '.result.txt')), [Text.Encoding]::UTF8)
     Check ($answer -eq ('you said: ' + $prompt)) 'the prompt arrived intact (non-ASCII letters and quotes) and the answer was saved'
     Check (-not (Test-Path -LiteralPath (Join-Path $root ('logs\' + $id3 + '.in.txt')))) 'the prompt file is removed after the run'

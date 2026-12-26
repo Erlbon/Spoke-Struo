@@ -49,6 +49,7 @@ try {
     $env:STRUO_JOB_FILE = $JobFile   # the web tool writes there when the job waits for you
     if ($a.Count -gt 0) { $sp.ArgumentList = (($a | ForEach-Object { ConvertTo-ArgString ([string]$_) }) -join ' ') }
     if ($job.action.workdir) { $sp.WorkingDirectory = $job.action.workdir }
+    $folder = if ($job.action.workdir) { [string]$job.action.workdir } else { (Get-Location).ProviderPath }   # a conversation can be continued only from the folder it ran in
     if ($job.action.stdin) {
         $stdinText = if ($job.agent -eq 'agy') { ConvertTo-AgyInput $(if ($web) { Add-WebToAgyPrompt ([string]$job.action.stdin) } else { [string]$job.action.stdin }) } else { [string]$job.action.stdin }
         [IO.File]::WriteAllText($inFile, $stdinText, $utf8)
@@ -75,7 +76,7 @@ try {
         $r = if ($job.agent -eq 'agy') { Read-AgyResult -Text $text } else { Read-ClaudeCodeResult -Text $text }
         if ($r.ok) {
             [IO.File]::WriteAllText($resultFile, [string]$r.text, $utf8)
-            $result = [ordered]@{ isError = $r.isError; sessionId = $r.sessionId; costUsd = $r.costUsd; numTurns = $r.numTurns; durationMs = $r.durationMs; subtype = $r.subtype; resultFile = ('logs\' + $job.id + '.result.txt') }
+            $result = [ordered]@{ isError = $r.isError; sessionId = $r.sessionId; folder = $folder; costUsd = $r.costUsd; numTurns = $r.numTurns; durationMs = $r.durationMs; subtype = $r.subtype; resultFile = ('logs\' + $job.id + '.result.txt') }
             if ($r.isError) { $state = 'failed'; $note = $toolName + ' reported an error: ' + $r.subtype }
         } else {
             $note = 'no usable answer: ' + $r.note
