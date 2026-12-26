@@ -52,7 +52,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Erlbon/Spoke-Quadrum
-          ref: 8a52d45b77782f4a22f9ca6d16b2ff383a2d5f90 # v0.1.7 and the terminal changes after it
+          ref: 6276ce172c7e29b69c55d58b161572b7befcb44d # v0.1.7 and the terminal changes after it
           path: Spoke-Quadrum
           persist-credentials: false
 
