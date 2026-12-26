@@ -134,18 +134,27 @@ try {
     Move-Mouse ($tile.X + $tile.Width / 2) ($tile.Y + $tile.Height / 2)
     [Test.User32]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero)   # the left button down
     try {
+        # Each step waits for the one before it: a busy PC can be slow to start the drag, and slow to open the tab.
+        Move-Mouse ($tile.X + $tile.Width / 2 + 12) ($tile.Y + $tile.Height / 2 - 12)   # still on the picture: the drag starts
+        Start-Sleep -Seconds 1
         Move-Mouse ($header.X + $header.Width / 2) ($header.Y + $header.Height / 2)
-        Start-Sleep -Milliseconds 700
+        $selected = [System.Windows.Automation.SelectionItemPattern]::Pattern
+        for ($i = 0; $i -lt 20 -and -not $terminal.GetCurrentPattern($selected).Current.IsSelected; $i++) { Start-Sleep -Milliseconds 250 }
+        if (-not $terminal.GetCurrentPattern($selected).Current.IsSelected) { throw 'The Terminal tab did not open while the picture was held over it' }
         Move-Mouse ($all.X + $all.Width / 2) ($all.Y + $all.Height / 2)
-        Start-Sleep -Milliseconds 500
+        Start-Sleep -Seconds 1
     }
     finally { [Test.User32]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero) }   # and up
     Start-Sleep -Seconds 2
     Save-Screen 'picture-dropped'
-    Set-Clipboard 'nothing yet'
-    (Find-Kind Button 'Kopier').GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()   # no selection: the whole terminal
-    Start-Sleep -Seconds 1
-    $typed = (Get-Clipboard -Raw) -replace '\r?\n', ''
+    # PowerShell shows the path letter by letter, so look again until all of it is there.
+    for ($i = 0; $i -lt 30; $i++) {
+        Set-Clipboard 'nothing yet'
+        (Find-Kind Button 'Kopier').GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()   # no selection: the whole terminal
+        Start-Sleep -Seconds 1
+        $typed = (Get-Clipboard -Raw) -replace '\r?\n', ''
+        if ($typed.Contains("`"$file`"")) { break }
+    }
     if (-not $typed.Contains("`"$file`"")) { throw "The terminal does not show the path of the dropped picture: $typed" }
     'A picture dragged to a terminal types its path.'
 }
