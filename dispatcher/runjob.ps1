@@ -8,6 +8,7 @@ $scripts = $PSScriptRoot
 . (Join-Path $scripts 'common.ps1')
 . (Join-Path $scripts 'adapters\claude-code.ps1')
 . (Join-Path $scripts 'adapters\agy.ps1')
+. (Join-Path $scripts 'web-common.ps1')
 $root = Get-DispatcherDataRoot
 $utf8 = New-Object Text.UTF8Encoding($false)
 
@@ -43,10 +44,14 @@ try {
         RedirectStandardError  = $errFile
     }
     $a = @($job.action.args | Where-Object { $_ -ne $null -and $_ -ne '' })
+    $web = $job.PSObject.Properties['allowWeb'] -and $job.allowWeb -eq $true
+    if ($web -and $job.agent -eq 'claude-code') { $a = Add-WebToClaudeArgs $a }
+    $env:STRUO_JOB_FILE = $JobFile   # the web tool writes there when the job waits for you
     if ($a.Count -gt 0) { $sp.ArgumentList = (($a | ForEach-Object { ConvertTo-ArgString ([string]$_) }) -join ' ') }
     if ($job.action.workdir) { $sp.WorkingDirectory = $job.action.workdir }
+    $folder = if ($job.action.workdir) { [string]$job.action.workdir } else { (Get-Location).ProviderPath }   # a conversation can be continued only from the folder it ran in
     if ($job.action.stdin) {
-        $stdinText = if ($job.agent -eq 'agy') { ConvertTo-AgyInput ([string]$job.action.stdin) } else { [string]$job.action.stdin }
+        $stdinText = if ($job.agent -eq 'agy') { ConvertTo-AgyInput $(if ($web) { Add-WebToAgyPrompt ([string]$job.action.stdin) } else { [string]$job.action.stdin }) } else { [string]$job.action.stdin }
         [IO.File]::WriteAllText($inFile, $stdinText, $utf8)
         $sp.RedirectStandardInput = $inFile
     }
@@ -55,13 +60,14 @@ try {
     $limit = Get-JobTimeLimitMinutes $job
     $timedOut = $false
     if ($limit -gt 0 -and -not $p.WaitForExit([int][math]::Min($limit * 60000, [int]::MaxValue))) {
+        $waited = try { (Read-Job $JobFile).waitingFor } catch { $null }
         & taskkill.exe /PID $p.Id /T /F | Out-Null   # the program and everything it started
         $timedOut = $true
     }
     $p.WaitForExit()
     $exit = $p.ExitCode
     $state = if ($exit -eq 0 -and -not $timedOut) { 'done' } else { 'failed' }
-    if ($timedOut) { $note = 'stopped after ' + $limit + ' minutes (its time limit)' }
+    if ($timedOut) { $note = 'stopped after ' + $limit + ' minutes (its time limit)' + $(if ($waited) { ', while it waited for you at ' + $waited.site }) }
 
     if (($job.agent -in 'claude-code', 'agy') -and -not $timedOut) {
         $text = ''
@@ -70,7 +76,7 @@ try {
         $r = if ($job.agent -eq 'agy') { Read-AgyResult -Text $text } else { Read-ClaudeCodeResult -Text $text }
         if ($r.ok) {
             [IO.File]::WriteAllText($resultFile, [string]$r.text, $utf8)
-            $result = [ordered]@{ isError = $r.isError; sessionId = $r.sessionId; costUsd = $r.costUsd; numTurns = $r.numTurns; durationMs = $r.durationMs; subtype = $r.subtype; resultFile = ('logs\' + $job.id + '.result.txt') }
+            $result = [ordered]@{ isError = $r.isError; sessionId = $r.sessionId; folder = $folder; costUsd = $r.costUsd; numTurns = $r.numTurns; durationMs = $r.durationMs; subtype = $r.subtype; resultFile = ('logs\' + $job.id + '.result.txt') }
             if ($r.isError) { $state = 'failed'; $note = $toolName + ' reported an error: ' + $r.subtype }
         } else {
             $note = 'no usable answer: ' + $r.note

@@ -23,7 +23,7 @@ Files: `dispatcher/adapters/agy.ps1` (functions), `dispatcher/enqueue-agy.ps1`. 
 
 The last event of the output is `{"event":"result","result":{"conversation_id","status","response","duration_seconds","num_turns","usage"}}`.
 `status` is `SUCCESS` or `ERROR` (an unknown model gives `ERROR` with an `error` text and exit 1). `Read-AgyResult` returns the same
-shape as the Claude Code reader; the job's `result` holds `sessionId` (the conversation id), `numTurns`, `durationMs`, `subtype`
+shape as the Claude Code reader; the job's `result` holds `sessionId` (the conversation id), `folder`, `numTurns`, `durationMs`, `subtype`
 (the status) and the answer file. `costUsd` is always empty: agy reports tokens, not money.
 
 ## Its quota

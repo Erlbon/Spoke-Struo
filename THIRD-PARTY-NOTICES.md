@@ -9,9 +9,9 @@ Source: https://github.com/royalapplications/RoyalTerminal, commit `c6e37fa` (v0
 `RoyalTerminal.Unicode`, `RoyalTerminal.Sixel`, `RoyalTerminal.Terminal.Pty.Windows`, `RoyalTerminal.Terminal.Pty.Unix`,
 `RoyalTerminal.Terminal.Pty.Platform`, and `RoyalTerminal.Terminal.Transport.Pty`; none of RoyalTerminal's native
 `libghostty-vt`, Avalonia, SkiaSharp, HarfBuzz, or `SSH.NET` dependencies are used).
-In Spoke-Struo: `src/Roda.TerminalCore/Upstream` (13 Dec 2026).
+Spoke-Struo builds it from [Spoke-Quadrum](https://github.com/Erlbon/Spoke-Quadrum): `src/Roda.TerminalCore/Upstream` there.
 
-This slice also carries upstream algorithms and data noted in `src/Roda.TerminalCore/Upstream/THIRD-PARTY-NOTICES.txt`:
+This slice also carries upstream algorithms and data noted in `THIRD-PARTY-NOTICES-terminal.txt` in the download:
 - **Ghostty** (https://github.com/ghostty-org/ghostty, MIT, Copyright (c) 2024 Mitchell Hashimoto, Ghostty contributors)
   and **Zig 0.16.0** (https://github.com/ziglang/zig, MIT, Copyright (c) Zig contributors) — snapshot storage/hash/CRC32C
   algorithms and X11 color data.

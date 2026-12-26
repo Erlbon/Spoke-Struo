@@ -56,9 +56,27 @@ You need [PowerShell 7](https://aka.ms/powershell), version 7.5 or newer. Window
 > [!WARNING]
 > With "approve everything", `agy` does not ask before it changes files or runs commands. Use it only in a folder that you have a copy of.
 
+### Web pages in a job
+
+You can let a job read public web pages. The AI tool then gets the text of a page, not the whole page, so it uses less of your usage limit.
+
+- Some pages check if you are a human. Struo does not try to pass such a check. It opens the page in a window, and the job waits for you. When you have finished the check, the job goes on.
+- If nobody finishes the check in 25 minutes, the job goes on without the page. Struo then leaves that site alone for 10 minutes.
+- Struo opens only public pages, and no pages on your own network.
+
+Struo uses a browser that you install yourself. It works without one too, but then many pages do not show their text.
+
+| Browser | How to install it |
+|---|---|
+| [Hamam](https://github.com/ecfc2015/hamam-browser-dev-docs) | Download the portable zip, and unpack it into `%USERPROFILE%\.spoke-struo\browsers\hamam` |
+| [agent-browser](https://github.com/vercel-labs/agent-browser) | Install [Node.js](https://nodejs.org), and then run `npm install -g agent-browser`. It uses the Edge browser in Windows |
+| [Playwright CLI](https://github.com/microsoft/playwright-cli) | Install [Node.js](https://nodejs.org), and then run `npm install -g @playwright/cli`. It uses the Edge browser in Windows |
+
+If more than one is there, Struo uses the first one in this table. The browser has a profile of its own, without your accounts.
+
 ## Privacy
 
-Struo itself never goes online, and holds no account or key. The AI tools that you start with it do go online, with your own account.
+Struo's window never goes online, and Struo holds no account or key. The AI tools that you start with it do go online, with your own account. A job that may read web pages opens the pages that the AI tool asks for.
 
 Struo keeps its settings and jobs in `%USERPROFILE%\.spoke-struo`.
 

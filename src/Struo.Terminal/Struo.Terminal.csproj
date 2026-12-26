@@ -7,6 +7,8 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Struo.Core\Struo.Core.csproj" />
-    <ProjectReference Include="..\Roda.TerminalCore\Roda.TerminalCore.csproj" />
+    <!-- The terminal is in Spoke-Quadrum, the sibling folder. Quadrum, Compitum and Struo all build from that one. -->
+    <ProjectReference Include="..\..\..\Spoke-Quadrum\src\Roda.TerminalCore\Roda.TerminalCore.csproj" />
+    <Compile Include="..\..\..\Spoke-Quadrum\src\Quadrum\Terminal\WpfTerminalControl.cs" Link="WpfTerminalControl.cs" />
   </ItemGroup>
 </Project>

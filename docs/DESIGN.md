@@ -19,6 +19,8 @@ Windows 11 x64, Windows PowerShell 5.1, Claude Code 2.1.303. Since 24 Dec 2026 t
 | 2984C | A lost or failed job gets a "Run again" button in Roda's Jobs list; an agent prompt waits for Allow again. |
 | 2985A | The task is named "Spoke-Struo dispatcher" (was AgentDispatcherTest); `install.ps1` replaces the old one. |
 | 2986C | Roda's Jobs list has a "Start it" button (runs `install.ps1`, after a question) and, when it runs, a "Remove" button (`uninstall.ps1`). |
+| (26 Dec) | AI jobs may read web pages with Struo's own web tool, on the user's choice for each job (`allowWeb`). The browser behind it can be changed: Hamam, agent-browser or Playwright CLI, one small file for each. Struo does not build a browser. |
+| (26 Dec) | A job that meets a check for robots waits for the user (`waitingFor` in its file while it runs), in the words that Roda uses for AI sessions. The tool does not answer until the check is finished, so the AI tool keeps its conversation and spends nothing while it waits. |
 | (24 Dec) | PowerShell 7 is a requirement, as a separate download. The scripts need 7.5 or newer: the first version that can read a date in a JSON file without losing its time zone. |
 | (13 Dec) | Gemini CLI is not used (largely deprecated). The second tool is the Antigravity CLI, `agy`. |
 | 3004A | The Tool row of Roda's New job form is a drop-down (Claude Code CLI, Antigravity CLI (agy)); the Jobs list names the tool on each job; `enqueue-agy.ps1` queues one from the command line. |
@@ -45,6 +47,23 @@ Windows 11 x64, Windows PowerShell 5.1, Claude Code 2.1.303. Since 24 Dec 2026 t
   such a session runs, and the strip must show their age.
 - The terminal `claude` and the Claude app can be signed in to different accounts, with different numbers.
 - Reading usage with the OAuth token from the credentials file is not documented and handles a credential: not done.
+
+## The web tool (26 Dec 2026)
+
+Compared on GitHub's Windows PCs, on four pages that both could open (characters / 4 as tokens): reading the text costs about the
+same with Hamam 1.1.2 (7,000) and Playwright CLI 0.1.27 (6,500). The whole page structure costs about five times as much (33,000).
+Neither passes the check of loc.gov, and a second try there can lead to a block of an hour. So the savings and the stops are in
+`web.ps1`, not in the browser.
+
+All three were run through `web.ps1` on GitHub's Windows PCs on the same pages. Each reads them, stops at the check and shows a
+page in a window. Hamam is the fastest when it is running; agent-browser 0.45.1 starts the fastest. Lightpanda has no Windows
+version, Obscura has no window to show, and ego lite shares the user's signed-in accounts by default.
+
+- **Claude Code** gets the tool with `--mcp-config` and `--allowedTools mcp__struo__web` for that run only. Nothing is written to the
+  user's settings.
+- **`agy`** has no option to add a tool for one run. Its prompt tells it the command, which it can run only with "approve everything".
+- Not tested: a real Claude Code or `agy` job that uses the web tool. Claude Code's own `claude mcp list` connects to the server.
+- A waiting job keeps one of the two places, and its time limit goes on.
 
 ## Not built
 

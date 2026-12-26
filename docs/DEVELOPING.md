@@ -11,12 +11,25 @@ Why it is made this way: [DESIGN.md](DESIGN.md). What was measured with each AI 
 | `src/Struo` | The window, `Struo.exe` |
 | `src/Struo.Core` | Settings, and the watcher that finds new pictures |
 | `src/Struo.Pictures` | The Pictures tab |
-| `src/Struo.Terminal` | The Terminal tab |
-| `src/Roda.TerminalCore` | The terminal engine |
+| `src/Struo.Terminal` | The Terminal tab. The terminal itself is in Spoke-Quadrum |
 | `roda/struo.json` | Tells Roda's AI room about Struo's window. Copy it to Roda's `AiClients` folder. This is not tried yet |
 
 Each tab is a module (`IStruoModule` in `src/Struo.Core/Module.cs`). To add one, put it in the list in `src/Struo/App.cs`.
 Each module has its own section in `settings.json`.
+
+## Build
+
+The terminal comes from [Spoke-Quadrum](https://github.com/Erlbon/Spoke-Quadrum). Quadrum, Compitum and Struo all use that one, so
+fix it there. Put both repositories in the same folder, with these names:
+
+```powershell
+git clone https://github.com/Erlbon/Spoke-Quadrum.git
+git clone https://github.com/Erlbon/Spoke-Struo.git
+cd Spoke-Struo
+dotnet build src/Struo/Struo.csproj
+```
+
+GitHub builds with a fixed commit of Spoke-Quadrum. After a change there, change its commit in `.github/workflows/release.yml`.
 
 ## The language
 
@@ -30,7 +43,7 @@ The window follows the display language of Windows. The variable `STRUO_LANGUAGE
 The dispatcher runs jobs. A job is a condition (a time, a file that appears, a process that ends, or none) and a command line.
 Roda works without the dispatcher, and the dispatcher works without Roda.
 
-It needs Windows PowerShell 5.1 on Windows 11 x64. It does not need administrator rights.
+It needs PowerShell 7.5 or newer on 64-bit Windows. It does not need administrator rights.
 
 | File | What it does |
 |---|---|
@@ -45,6 +58,9 @@ It needs Windows PowerShell 5.1 on Windows 11 x64. It does not need administrato
 | `cancel-job.ps1` | Cancels a job that has not started |
 | `quota-limit.ps1` | Holds a job until its usage limit is met. It needs a reading that is less than an hour old |
 | `common.ps1` | The data folder and the job files, for all the scripts |
+| `web.ps1` | Reads a web page as short text, for any AI tool: as a command, or as a tool server (MCP) with one tool. It stops at a check for robots and waits for you |
+| `web-common.ps1` | Chooses the browser, gives a job the web tool, and ends a browser that has no work |
+| `browsers/` | One file for each browser that `web.ps1` can use. The top of `web.ps1` says what a file must give |
 | `statusline-dump.ps1` | Writes what Claude Code sends to its status line to a file |
 | `adapters/` | For each AI tool: how to start it, and how to read its answer and its usage |
 
@@ -75,6 +91,9 @@ dotnet test src\Struo.Core.Tests
 .\dispatcher\tests\adapter-tests.ps1               # the scripts, with stand-ins for claude and agy
 .\tests\Start-Window.ps1 -Exe publish\Struo.exe -Pictures pictures   # opens the window in Norwegian and takes pictures
 ```
+
+`dispatcher\tests\web-tests.ps1` tests the web tool with a stand-in browser. `browser-test.ps1` reads real pages through a real
+browser; GitHub runs it for each browser when the web tool changes (`.github/workflows/browsers.yml`).
 
 The scripts run in PowerShell 7. `install.ps1`, `uninstall.ps1`, `common.ps1`, the start of `dispatcher.ps1` and the status
 line must also run in Windows PowerShell 5.1: Roda and older settings start them with it. Read every JSON file with

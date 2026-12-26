@@ -143,7 +143,7 @@ function New-JobId([string]$root, [string]$Name) {
 }
 
 # Puts one agent prompt job in the queue. It waits for Allow (card 2754B): a real prompt costs quota. Returns the job's id.
-function Add-PromptJob([string]$Name, [string]$Agent, $Action, $Condition, $QuotaLimit, $TimeLimitMinutes) {
+function Add-PromptJob([string]$Name, [string]$Agent, $Action, $Condition, $QuotaLimit, $TimeLimitMinutes, [bool]$AllowWeb) {
     $root = Get-DispatcherDataRoot
     $queue = Join-Path $root 'queue'
     New-Item -ItemType Directory -Force -Path $queue | Out-Null
@@ -159,6 +159,7 @@ function Add-PromptJob([string]$Name, [string]$Agent, $Action, $Condition, $Quot
     }
     if ($QuotaLimit) { $job.quotaLimit = $QuotaLimit }
     if ($null -ne $TimeLimitMinutes) { $job.timeLimitMinutes = $TimeLimitMinutes }
+    if ($AllowWeb) { $job.allowWeb = $true }
     Write-Job $job (Join-Path $queue ($id + '.json'))
     return $id
 }

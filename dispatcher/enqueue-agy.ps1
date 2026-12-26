@@ -9,6 +9,7 @@
 # -MaxFiveHourPercent). -QuotaGroup says which of agy's quotas they read: Gemini (default) or Claude (the Claude and GPT models;
 # pick it when -Model names a claude-* model). Without -Model, agy uses its own default model: assumed to be a Gemini model.
 # Time limit: -TimeLimitMinutes 90 stops the job after 90 minutes; 0 = never. Without it a prompt is stopped after 120.
+# -AllowWeb lets the job read public web pages with Struo's own web tool (web.ps1).
 # The job file is UTF-8, so the prompt may hold any letters.
 param(
     [Parameter(Mandatory = $true)][string]$Name,
@@ -24,7 +25,8 @@ param(
     [ValidateRange(0, 100)][int]$MaxWeekPercent,
     [switch]$WaitForFiveHourReset,
     [ValidateSet('Gemini', 'Claude')][string]$QuotaGroup = 'Gemini',
-    [ValidateRange(0, 100000)][int]$TimeLimitMinutes
+    [ValidateRange(0, 100000)][int]$TimeLimitMinutes,
+    [switch]$AllowWeb
 )
 $ErrorActionPreference = 'Stop'
 if ($WaitForFiveHourReset -and $PSBoundParameters.ContainsKey('MaxFiveHourPercent')) { throw '-WaitForFiveHourReset and -MaxFiveHourPercent cannot be used together' }
@@ -42,4 +44,4 @@ $c = Get-AgyCommand @cmdArgs
 $source = 'agy-' + $QuotaGroup.ToLowerInvariant()
 $limit = New-QuotaLimit $source (Get-Bound $PSBoundParameters 'MaxFiveHourPercent') (Get-Bound $PSBoundParameters 'MaxWeekPercent') $WaitForFiveHourReset
 $action = [ordered]@{ command = $c.command; args = @($c.args); workdir = $WorkDir; stdin = $Prompt }
-Write-Output (Add-PromptJob $Name 'agy' $action $cond $limit (Get-Bound $PSBoundParameters 'TimeLimitMinutes'))
+Write-Output (Add-PromptJob $Name 'agy' $action $cond $limit (Get-Bound $PSBoundParameters 'TimeLimitMinutes') $AllowWeb)

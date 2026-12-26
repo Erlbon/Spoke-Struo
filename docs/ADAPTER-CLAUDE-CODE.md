@@ -25,8 +25,8 @@ command is `claude` or `agy`. Plain script jobs start by themselves.
 
 `runjob.ps1` keeps the process's output in `logs\<id>.out.txt`. For an agent `claude-code`, `Read-ClaudeCodeResult`
 reads it (the single JSON object `--output-format json` prints, or the `result` event in a list of events). The answer
-text goes to `logs\<id>.result.txt`; the job's record in `done\` gets `result` with `isError`, `sessionId`, `costUsd`,
-`numTurns`, `durationMs`, `subtype` and the result file's name. A run that prints no usable JSON, or reports an error,
+text goes to `logs\<id>.result.txt`; the job's record in `done\` gets `result` with `isError`, `sessionId`, `folder`
+(where it ran: Claude Code can continue the session only from there), `costUsd`, `numTurns`, `durationMs`, `subtype` and the result file's name. A run that prints no usable JSON, or reports an error,
 is marked `failed` with a note.
 
 ## 3. Where its quota comes from

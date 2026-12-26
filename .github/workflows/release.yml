@@ -28,16 +28,32 @@ jobs:
         run: |
           "PowerShell $($PSVersionTable.PSVersion)"
           ./dispatcher/tests/adapter-tests.ps1
+      - name: Test the web tool
+        if: always()
+        shell: pwsh
+        run: ./dispatcher/tests/web-tests.ps1
 
   test:
     runs-on: windows-latest
     timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: Spoke-Struo
     outputs:
       version: ${{ steps.version.outputs.version }}
       new: ${{ steps.version.outputs.new }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          path: Spoke-Struo
+          persist-credentials: false
+
+      # The terminal comes from Spoke-Quadrum, in the folder beside this one. A fixed commit, so a release can be built again.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Erlbon/Spoke-Quadrum
+          ref: 6276ce172c7e29b69c55d58b161572b7befcb44d # v0.1.7 and the terminal changes after it
+          path: Spoke-Quadrum
           persist-credentials: false
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
@@ -97,7 +113,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release
-          path: release/
+          path: Spoke-Struo/release/
           if-no-files-found: error
           retention-days: 7
 
