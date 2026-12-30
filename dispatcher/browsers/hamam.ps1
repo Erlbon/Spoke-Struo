@@ -54,9 +54,19 @@ function Stop-Hamam {
 
 function Read-HamamPage {
     $s = Invoke-Hamam GET '/api/status'
-    $m = Invoke-Hamam GET '/api/markdown?max_chars=400000'
+    $text = ''; $next = 0; $total = 0
+    do {
+        # Hamam gives 32,000 characters at a time, whatever is asked for, and ends such a part with where the next one starts.
+        $offset = $next
+        $part = [string](Invoke-Hamam GET "/api/markdown?max_chars=400000&offset=$offset").markdown
+        $more = [regex]::Match($part, '\n{0,2}\[\.\.\. (\d+)/(\d+) chars[^\]]*\]\s*\z')
+        if ($more.Success) { $part = $part.Substring(0, $more.Index); $next = [int]$more.Groups[1].Value; $total = [int]$more.Groups[2].Value }
+        $text += $part
+    } while ($next -gt $offset)
     # It starts with "# title" and "> URL: address", which web.ps1 gives by itself.
-    $text = [string]$m.markdown -replace '\A# [^\n]*\n+> URL: [^\n]*\n+', ''
+    $text = $text -replace '\A# [^\n]*\n+> URL: [^\n]*\n+', ''
+    # Its Markdown also stops at about 48,000 characters on any page. The page's bare text has the rest.
+    if ($total -ge 48000) { $text = [string](Invoke-Hamam POST '/api/extract' @{ selector = 'body'; attribute = 'text'; all = $false }).value }
     return @{ url = [string]$s.url; title = [string]$s.title; status = $null; text = $text }
 }
 

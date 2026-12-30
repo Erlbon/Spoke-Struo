@@ -76,6 +76,26 @@ try {
     Check ($r.text -like 'REFUSED*' -and $r2.text -like 'REFUSED*' -and (Opened) -eq $n) 'too many requests: the site is left alone'
     Check ((Web -Url 'https://other.example.com/').code -eq 0) 'other sites still work'
 
+    # Hamam gives a long page in parts, and cuts its Markdown at 48,000 characters. The answers here are made as it makes them.
+    & {
+        $WebBrowsers = @{}
+        function Get-WebFolder { $fakeDir }
+        . (Join-Path $scripts 'browsers/hamam.ps1')
+        function Invoke-Hamam($Method, $Path, $Body) {
+            if ($Path -eq '/api/status') { return @{ url = 'https://example.com/'; title = 'T' } }
+            if ($Path -eq '/api/extract') { return @{ value = 'the whole page' } }
+            $from = [int]($Path -replace '.*offset=')
+            $part = $script:whole.Substring($from, [math]::Min(32000, $script:whole.Length - $from))
+            if ($from + $part.Length -lt $script:whole.Length) { $part += "`n`n[... $($from + $part.Length)/$($script:whole.Length) chars - pass offset=$($from + $part.Length) for more]" }
+            return @{ markdown = $part }
+        }
+        $script:whole = "# T`n> URL: https://example.com/`n`n" + ('0123456789' * 4000) + 'END'
+        $p = Read-HamamPage
+        Check ($p.text -ceq (('0123456789' * 4000) + 'END')) 'Hamam: the parts of a long page are put together'
+        $script:whole = 'x' * 48026
+        Check ((Read-HamamPage).text -eq 'the whole page') 'Hamam: a page that it cuts is read as bare text'
+    }
+
     # The tool server
     $lines = '{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}', '{"jsonrpc":"2.0","method":"notifications/initialized"}', 'not json',
         '{"jsonrpc":"2.0","id":1,"method":"tools/list"}', '{"jsonrpc":"2.0","id":"x","method":"tools/call","params":{"name":"web","arguments":{"url":"https://long.example.com/","find":"NEEDLE"}}}', '{"jsonrpc":"2.0","id":3,"method":"nothing"}'
