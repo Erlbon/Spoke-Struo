@@ -49,8 +49,8 @@ In Roda's Code room, you can give a job to Claude Code or `agy`. It can start at
 You need [PowerShell 7](https://aka.ms/powershell), version 7.5 or newer. Windows does not come with it.
 
 - Struo checks for jobs once a minute, while you are signed in. It runs two jobs at most at the same time.
-- A job for an AI does not start until you allow it.
-- You can give a job a time limit. A Claude Code job without one stops after 120 minutes.
+- A job for an AI does not start until you allow it. Struo knows such a job by its program, `claude` or `agy`. A plain command that starts one of them by itself, such as `cmd /c claude`, does not wait.
+- You can give a job a time limit under **Stop after** in Roda. If you leave that empty, Struo never stops the job.
 - An AI job without a work folder runs in an empty folder of its own, in `%USERPROFILE%\.spoke-struo\work`. Files that the AI tool makes there stay until you delete them.
 - Struo deletes finished jobs, with their answers and logs, after 30 days. Copy an answer if you want to keep it.
 

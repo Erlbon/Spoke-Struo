@@ -18,11 +18,15 @@ function Get-PlainPage([string]$Url) {
     $text = [Text.Encoding]::UTF8.GetString($bytes)
     $title = ''
     if ($kind -match 'html' -or $text -match '\A\s*<(!doctype|html)') {
-        if ($text -match '(?is)<title[^>]*>(.*?)</title>') { $title = [Net.WebUtility]::HtmlDecode($Matches[1]).Trim() }
-        $main = [regex]::Match($text, '(?is)<main\b.*</main>')
+        # A page can be made so that such a search takes minutes: it is given up after 10 seconds.
+        $limit = [timespan]::FromSeconds(10)
+        $title = [Net.WebUtility]::HtmlDecode([regex]::Match($text, '(?is)<title[^>]*>(.*?)</title>', 'None', $limit).Groups[1].Value).Trim()
+        $main = [regex]::Match($text, '(?is)<main\b.*</main>', 'None', $limit)
         if ($main.Success -and $main.Length -gt 500) { $text = $main.Value }
-        $text = $text -replace '(?is)<(script|style|noscript|svg|head|nav|footer)\b.*?</\1>', ' ' -replace '(?is)<!--.*?-->', ' '
-        $text = $text -replace '(?i)<(br|/p|/div|/li|/tr|/h[1-6]|/section)\b[^>]*>', "`n" -replace '(?s)<[^>]+>', ' '
+        $text = [regex]::Replace($text, '(?is)<(script|style|noscript|svg|head|nav|footer)\b.*?</\1>', ' ', 'None', $limit)
+        $text = [regex]::Replace($text, '(?is)<!--.*?-->', ' ', 'None', $limit)
+        $text = [regex]::Replace($text, '(?i)<(br|/p|/div|/li|/tr|/h[1-6]|/section)\b[^>]*>', "`n", 'None', $limit)
+        $text = [regex]::Replace($text, '(?s)<[^>]+>', ' ', 'None', $limit)
         $text = [Net.WebUtility]::HtmlDecode($text) -replace '[ \t\u00A0]+', ' ' -replace ' ?\r?\n[\s]*', "`n"
     }
     return @{ url = [string]$r.BaseResponse.RequestMessage.RequestUri; title = $title; status = [int]$r.StatusCode; text = $text.Trim() }

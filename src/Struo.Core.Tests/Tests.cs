@@ -138,7 +138,12 @@ namespace Struo.Core.Tests
 
         [Fact]
         public void DroppedFilesAreTypedWithQuotesWhereNeeded() =>
-            Assert.Equal("C:\\p\\a-1.png \"C:\\my pictures\\b&c.png\" ", PictureFiles.ForTerminal(new[] { @"C:\p\a-1.png", @"C:\my pictures\b&c.png" }));
+            Assert.Equal("C:\\p\\a-1.png \"C:\\my pictures\\b&c.png\" ", PictureFiles.ForTerminal(new[] { @"C:\p\a-1.png", @"C:\my pictures\b&c.png" }, powerShell: false));
+
+        [Fact]
+        public void PowerShellDoesNotRunACommandInAFileName() =>
+            Assert.Equal("C:\\p\\a-1.png 'C:\\p\\$(calc) it''s \u2019\u2019;calc.png' ",
+                PictureFiles.ForTerminal(new[] { @"C:\p\a-1.png", "C:\\p\\$(calc) it's \u2019;calc.png" }, powerShell: true));
 
         [Fact]
         public void PromptsAreOneLine()

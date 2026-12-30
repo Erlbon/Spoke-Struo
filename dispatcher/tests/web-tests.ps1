@@ -119,6 +119,11 @@ try {
                 $r = [IO.StreamReader]::new($c.GetStream()); $path = $r.ReadLine().Split(' ')[1]; $cookie = ''
                 while ($l = $r.ReadLine()) { if ($l -like 'Cookie:*') { $cookie = $l } }
                 $q.Enqueue($path)
+                if ($path -in '/page', '/slow') {
+                    $h = if ($path -eq '/page') { '<html><head><title>A &amp; B</title></head><body><script>no()</script><p>One</p><!-- no --><p>Two</p></body></html>' } else { '<html>' + '<script ' * 60000 }
+                    $b = [Text.Encoding]::ASCII.GetBytes("HTTP/1.1 200 OK`r`nContent-Type: text/html`r`nConnection: close`r`nContent-Length: $($h.Length)`r`n`r`n$h")
+                    $c.GetStream().Write($b, 0, $b.Length); $c.Close(); continue
+                }
                 $a = switch ($path) { '/go' { "302 Found`r`nLocation: /end`r`nSet-Cookie: k=v" } '/bad' { "302 Found`r`nLocation: /inside" } default { '200 OK' } }
                 $b = [Text.Encoding]::ASCII.GetBytes("HTTP/1.1 $a`r`nContent-Type: text/plain`r`nConnection: close`r`nContent-Length: $($path.Length + $cookie.Length)`r`n`r`n$path$cookie")
                 $c.GetStream().Write($b, 0, $b.Length); $c.Close()
@@ -129,15 +134,22 @@ try {
             Check ($p.text -eq '/endCookie: k=v' -and $p.url -eq "$base/end" -and $p.status -eq 200) 'plain request: a redirect is followed, with its cookie'
             $refused = try { $null = Get-PlainPage "$base/bad"; $false } catch { $_.Exception.Message -like '*not public*' }
             Check ($refused -and '/inside' -notin $asked) 'plain request: a redirect to an address at home is not followed'
+            $p = Get-PlainPage "$base/page"
+            Check ($p.title -eq 'A & B' -and $p.text -eq "One`nTwo") 'plain request: a page gives its title and its text, without the code in it'
+            $t = [Diagnostics.Stopwatch]::StartNew()
+            $gaveUp = try { $null = Get-PlainPage "$base/slow"; $false } catch { $true }
+            Check ($gaveUp -and $t.Elapsed.TotalSeconds -lt 30) 'plain request: a page that is made to take minutes is given up'
         } finally { $server.Stop(); $serve | Remove-Job -Force }
     }
 
     # The tool server
     $lines = '{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}', '{"jsonrpc":"2.0","method":"notifications/initialized"}', 'not json',
-        '{"jsonrpc":"2.0","id":1,"method":"tools/list"}', '{"jsonrpc":"2.0","id":"x","method":"tools/call","params":{"name":"web","arguments":{"url":"https://long.example.com/","find":"NEEDLE"}}}', '{"jsonrpc":"2.0","id":3,"method":"nothing"}'
+        '{"jsonrpc":"2.0","id":1,"method":"tools/list"}', '{"jsonrpc":"2.0","id":"x","method":"tools/call","params":{"name":"web","arguments":{"url":"https://long.example.com/","find":"NEEDLE"}}}',
+        '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"web","arguments":{"url":"https://long.example.com/","offset":"next"}}}', '{"jsonrpc":"2.0","id":3,"method":"nothing"}'
     $o = @($lines | & $pwsh -NoProfile -File (Join-Path $scripts 'web.ps1') -Mcp | ForEach-Object { $_ | ConvertFrom-Json })
-    Check ($o.Count -eq 4 -and $o[0].result.protocolVersion -eq '2025-06-18' -and $o[1].result.tools[0].name -eq 'web') 'tool server: it starts and names its tool'
-    Check ($o[2].id -eq 'x' -and $o[2].result.content[0].text -like '*NEEDLE*' -and -not $o[2].result.isError -and $o[3].error.code -eq -32601) 'tool server: a call gives the text, an unknown call an error'
+    Check ($o.Count -eq 5 -and $o[0].result.protocolVersion -eq '2025-06-18' -and $o[1].result.tools[0].name -eq 'web') 'tool server: it starts and names its tool'
+    Check ($o[2].id -eq 'x' -and $o[2].result.content[0].text -like '*NEEDLE*' -and -not $o[2].result.isError -and $o[4].error.code -eq -32601) 'tool server: a call gives the text, an unknown call an error'
+    Check ($o[3].id -eq 2 -and $o[3].error.code -eq -32602) 'tool server: an offset that is not a number gets an error, and the server goes on'
 
     . (Join-Path $scripts 'common.ps1'); . (Join-Path $scripts 'adapters/claude-code.ps1'); . (Join-Path $scripts 'web-common.ps1')
     $a = Add-WebToClaudeArgs @('-p', '--allowedTools', 'Read')

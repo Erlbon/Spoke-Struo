@@ -194,8 +194,10 @@ function Start-WebServer {
             'tools/call' {
                 if ($m.params.name -ne 'web') { $answer.error = @{ code = -32602; message = 'no such tool' }; break }
                 $a = $m.params.arguments
+                $from = 0
+                if ($a.offset -and -not [int]::TryParse([string]$a.offset, [ref]$from)) { $answer.error = @{ code = -32602; message = 'offset must be a whole number' }; break }
                 # 25 minutes: Claude Code gives up on a tool that is silent for 30.
-                $r = Get-WebPage ([string]$a.url) ([string]$a.find) ([int]$a.offset) 25
+                $r = Get-WebPage ([string]$a.url) ([string]$a.find) $from 25
                 $answer.result = [ordered]@{ content = @(@{ type = 'text'; text = $r.text }); isError = ($r.state -eq 'failed') }
             }
             default { $answer.error = @{ code = -32601; message = 'no such method' } }
