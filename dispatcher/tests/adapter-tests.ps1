@@ -252,7 +252,7 @@ $out.Flush()
     Check (Wait-Done $id3) 'after Allow the Claude Code job starts and ends'
     $d = [IO.File]::ReadAllText((Join-Path $root ('done\' + $id3 + '.json'))) | ConvertFrom-Json
     Check ($d.state -eq 'done' -and $d.result.sessionId -eq 'fake-1') 'the done record has state done and the session id'
-    Check ($d.result.folder -and (Test-Path -LiteralPath $d.result.folder -PathType Container)) 'the done record says which folder the session ran in'
+    Check ($d.result.folder -eq (Join-Path $env:STRUO_HOME ('work\' + $id3)) -and (Test-Path -LiteralPath $d.result.folder -PathType Container)) 'an AI job without a work folder runs in one of its own, and the done record says which'
     $answer = [IO.File]::ReadAllText((Join-Path $root ('logs\' + $id3 + '.result.txt')), [Text.Encoding]::UTF8)
     Check ($answer -eq ('you said: ' + $prompt)) 'the prompt arrived intact (non-ASCII letters and quotes) and the answer was saved'
     Check (-not (Test-Path -LiteralPath (Join-Path $root ('logs\' + $id3 + '.in.txt')))) 'the prompt file is removed after the run'
@@ -414,6 +414,59 @@ $out.Flush()
     Check ((Get-JobTimeLimitMinutes ([pscustomobject]@{ agent = 'claude-code' })) -eq 120) 'time limit: a Claude Code job with none gets 120 minutes'
     Check ((Get-JobTimeLimitMinutes ([pscustomobject]@{ agent = 'script' })) -eq 0) 'time limit: a script with none is never stopped'
     Check ((Get-JobTimeLimitMinutes ([pscustomobject]@{ agent = 'claude-code'; timeLimitMinutes = 0 })) -eq 0) 'time limit: 0 on a Claude Code job means never'
+
+    # A helper whose own parent has ended is stopped too. $PID in the file is the helper's number.
+    $idO = '20260102-000005-helper'
+    $pidFile = Join-Path $tmp 'helper.txt'
+    New-ScriptJob $idO ("Start-Process powershell.exe -WindowStyle Hidden -ArgumentList '-NoProfile -Command Start-Process powershell.exe -WindowStyle Hidden -ArgumentList ''-NoProfile -Command Set-Content -LiteralPath $pidFile -Value `$PID; Start-Sleep 90'''; Start-Sleep 90") 0.25
+    Run-Tick
+    Check (Wait-Done $idO 45) 'time limit: a job with a helper program ends'
+    $helper = if (Test-Path -LiteralPath $pidFile) { [int](Get-Content -LiteralPath $pidFile) }
+    Check ($helper -and -not (Get-Process -Id $helper -ErrorAction SilentlyContinue)) 'time limit: a helper program that was left alone by its parent is stopped too'
+
+    # A time limit that cannot be read: the program is not started at all.
+    $idU = '20260102-000006-badlimit'
+    New-ScriptJob $idU ("Set-Content -LiteralPath '" + (Join-Path $tmp 'started.txt') + "' -Value x") 'soon'
+    Run-Tick
+    Check ((Wait-Done $idU) -and (Read-Job (Join-Path $root ('done\' + $idU + '.json'))).state -eq 'failed' -and -not (Test-Path -LiteralPath (Join-Path $tmp 'started.txt'))) 'time limit: one that cannot be read fails the job before it starts'
+
+    # Start-Process reads [ ] in a folder as a pattern.
+    foreach ($n in 'Proj1', 'Proj[1]') { $null = [IO.Directory]::CreateDirectory((Join-Path $tmp $n)) }
+    $idB = '20260102-000007-brackets'
+    $bjob = [ordered]@{ id = $idB; agent = 'script'; createdAt = 'x'; condition = $null; action = [ordered]@{ command = 'cmd.exe'; args = @('/c', 'echo x>here.txt'); workdir = (Join-Path $tmp 'Proj[1]') } }
+    Write-Job $bjob (Join-Path $root ('queue\' + $idB + '.json'))
+    Run-Tick
+    Check ((Wait-Done $idB) -and [IO.File]::Exists((Join-Path $tmp 'Proj[1]\here.txt')) -and -not [IO.File]::Exists((Join-Path $tmp 'Proj1\here.txt'))) 'a work folder with [ ] in its name is that folder, not the one that the pattern matches'
+
+    # An AI that leaves a program running, which holds on to its output: the answer is still read.
+    $idH = '20260102-000008-held'
+    $holder = Join-Path $tmp 'holder.ps1'
+    [IO.File]::WriteAllText($holder, '$i = [Diagnostics.ProcessStartInfo]::new("powershell.exe", "-NoProfile -Command Start-Sleep 90"); $i.UseShellExecute = $false; $p = [Diagnostics.Process]::Start($i)' + "`n" +
+        "Set-Content -LiteralPath '$pidFile' -Value `$p.Id`n" + '''{"type":"result","is_error":false,"result":"Kept.","session_id":"h"}''', $utf8)
+    $hjob = [ordered]@{ id = $idH; agent = 'claude-code'; createdAt = 'x'; needsAllow = $true; allowedAt = 'x'; condition = $null; action = [ordered]@{ command = 'powershell.exe'; args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $holder); workdir = $null } }
+    Write-Job $hjob (Join-Path $root ('queue\' + $idH + '.json'))
+    Run-Tick
+    $ended = Wait-Done $idH
+    $helper = Get-Process -Id ([int](Get-Content -LiteralPath $pidFile)) -ErrorAction SilentlyContinue
+    Check ($ended -and $helper -and (Read-Job (Join-Path $root ('done\' + $idH + '.json'))).state -eq 'done' -and [IO.File]::ReadAllText((Join-Path $root ('logs\' + $idH + '.result.txt'))) -eq 'Kept.') 'the answer is read while a program that the AI left running holds its file'
+    if ($helper) { $helper | Stop-Process -Force }
+
+    # A job file that another program has open is busy, not damaged, also when it is old.
+    $idY = '20260102-000009-busy'
+    New-ScriptJob $idY 'exit 0' $null
+    $yPath = Join-Path $root ('queue\' + $idY + '.json')
+    (Get-Item -LiteralPath $yPath).LastWriteTime = (Get-Date).AddMinutes(-5)
+    $open = [IO.File]::Open($yPath, 'Open', 'Read', 'Delete')   # it can be moved, but not read
+    try { Run-Tick } finally { $open.Dispose() }
+    Check (Test-Path -LiteralPath $yPath) 'a job file that is busy stays in the queue'
+    $open = [IO.File]::Open($yPath, 'Open', 'Read', 'None')
+    $release = Start-ThreadJob { Start-Sleep -Milliseconds 300; ($using:open).Dispose() }
+    $updated = try { Update-Job $yPath @{ note = 'x' } } catch { $false }
+    Check ($updated -and (Read-Job $yPath).note -eq 'x') 'a job file that is busy for a moment is still written'
+    $release | Wait-Job | Remove-Job
+    Run-Tick
+    Check ((Wait-Done $idY) -and (Read-Job (Join-Path $root ('done\' + $idY + '.json'))).state -eq 'done') 'a job file that was busy starts at the next tick'
+
     $idL = & $psExe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $scripts 'enqueue-claude.ps1') -Name tl -Prompt 'hi' -TimeLimitMinutes 45
     $lj = [IO.File]::ReadAllText((Join-Path $root ('queue\' + $idL + '.json'))) | ConvertFrom-Json
     Check ($lj.timeLimitMinutes -eq 45) 'enqueue-claude: -TimeLimitMinutes is written into the job'

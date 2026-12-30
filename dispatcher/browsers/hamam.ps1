@@ -53,7 +53,6 @@ function Stop-Hamam {
 }
 
 function Read-HamamPage {
-    $s = Invoke-Hamam GET '/api/status'
     $text = ''; $next = 0; $total = 0
     do {
         # Hamam gives 32,000 characters at a time, whatever is asked for, and ends such a part with where the next one starts.
@@ -67,6 +66,7 @@ function Read-HamamPage {
     $text = $text -replace '\A# [^\n]*\n+> URL: [^\n]*\n+', ''
     # Its Markdown also stops at about 48,000 characters on any page. The page's bare text has the rest.
     if ($total -ge 48000) { $text = [string](Invoke-Hamam POST '/api/extract' @{ selector = 'body'; attribute = 'text'; all = $false }).value }
+    $s = Invoke-Hamam GET '/api/status'   # after the text: a page that goes on in between must not pass for the one before it
     return @{ url = [string]$s.url; title = [string]$s.title; status = $null; text = $text }
 }
 

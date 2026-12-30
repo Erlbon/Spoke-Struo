@@ -1,7 +1,17 @@
 # A plain request for web.ps1, without a browser (what a browser file must give: see web.ps1). Good for a data service (JSON),
 # and for simple pages. It is used when an address is for data, and when no browser is installed. It cannot show a page to you.
 function Get-PlainPage([string]$Url) {
-    $r = Invoke-WebRequest -Uri $Url -TimeoutSec 90 -SkipHttpErrorCheck -MaximumRedirection 5
+    # Each redirect is checked before it is followed: also a request that nobody reads can change something on a device at home.
+    $session = [Microsoft.PowerShell.Commands.WebRequestSession]::new()   # some sites send you in circles without their cookie
+    for ($hop = 0; ; $hop++) {
+        $r = Invoke-WebRequest -Uri $Url -WebSession $session -TimeoutSec 90 -SkipHttpErrorCheck -MaximumRedirection 0 -ErrorAction SilentlyContinue
+        $to = $r.Headers['Location'] | Select-Object -First 1
+        if ([int]$r.StatusCode -notin 301, 302, 303, 307, 308 -or -not $to) { break }
+        if ($hop -ge 5) { throw 'the page sends the browser on too many times' }
+        $next = [uri]::new([uri]$Url, [string]$to)
+        if (-not (Test-WebAddress $next.AbsoluteUri) -or ($next.Scheme -eq 'http' -and $Url -like 'https:*')) { throw 'the page sent the browser to an address that is not public, or not safe.' }
+        $Url = $next.AbsoluteUri
+    }
     $bytes = $r.RawContentStream.ToArray()
     $kind = [string]($r.Headers['Content-Type'] | Select-Object -First 1)
     if ($kind -and $kind -notmatch 'text|json|xml|javascript|yaml|csv') { throw ('this is not text but ' + $kind.Split(';')[0]) }

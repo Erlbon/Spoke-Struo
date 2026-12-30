@@ -60,10 +60,12 @@ function Test-RunnerAlive($job) {
 
 # A job file that cannot be read must not stop the jobs behind it: it moves to the done list as failed (the original text
 # is kept beside it as <id>.unreadable.txt). A file written less than a minute ago may still be being written: it waits.
-# Returns the job, or $null when the file was unreadable (moved) or is still being written.
+# Returns the job, or $null when the file was unreadable (moved), is busy, or is still being written.
 function Read-JobOrSideline([IO.FileInfo]$file) {
-    try { return (Read-Job $file.FullName) } catch { }
-    if (-not (Test-Path -LiteralPath $file.FullName)) { return $null }   # cancelled or finished a moment ago
+    try { return (Read-Job $file.FullName) }
+    catch [IO.IOException], [UnauthorizedAccessException] { return $null }   # busy or gone, not damaged: the next tick reads it
+    catch { }
+
     if ($file.LastWriteTime -gt (Get-Date).AddMinutes(-1)) { return $null }
     $id = $file.BaseName
     $now = Get-Stamp
@@ -100,7 +102,7 @@ try {
     $removed = Remove-OldJobs $root (Get-Date)
     if ($removed -gt 0) { Write-Log ('CLEANED ' + $removed + ' finished jobs older than ' + $script:KeepDays + ' days') }
 
-    try { Stop-IdleWebBrowser } catch { Write-Log ('ERROR web browser: ' + $_.Exception.Message) }
+    try { if (-not (Stop-IdleWebBrowserInTime)) { Write-Log 'ERROR web browser: it did not stop' } } catch { Write-Log ('ERROR web browser: ' + $_.Exception.Message) }
 
     # 1. Running jobs whose wrapper process vanished without writing a result: mark them lost.
     foreach ($f in Get-ChildItem -LiteralPath (Join-Path $root 'running') -Filter '*.json' -ErrorAction SilentlyContinue) {
