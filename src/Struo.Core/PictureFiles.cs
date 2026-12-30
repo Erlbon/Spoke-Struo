@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 
 namespace Struo.Core
 {
@@ -34,9 +35,11 @@ namespace Struo.Core
         }
 
         /// <summary>Files dropped on a terminal, as text to type: a path with a space or another special character in quotes,
-        /// and a space after each, so that you can go on typing.</summary>
-        public static string ForTerminal(IEnumerable<string> paths) =>
-            string.Concat(paths.Select(p => (p.All(c => char.IsLetterOrDigit(c) || "\\:._-".Contains(c)) ? p : $"\"{p}\"") + " "));
+        /// and a space after each, so that you can go on typing. PowerShell runs a $(command) in double quotes, so it gets single
+        /// ones, and it reads a curly single quote as a straight one.</summary>
+        public static string ForTerminal(IEnumerable<string> paths, bool powerShell) =>
+            string.Concat(paths.Select(p => (p.All(c => char.IsLetterOrDigit(c) || "\\:._-".Contains(c)) ? p
+                : powerShell ? "'" + Regex.Replace(p, "['\u2018-\u201B]", "$0$0") + "'" : $"\"{p}\"") + " "));
 
         // One line each: a line break pasted into a console can send the text before it is finished.
         public static string AskFor(string what, string inbox) =>

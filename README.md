@@ -49,8 +49,9 @@ In Roda's Code room, you can give a job to Claude Code or `agy`. It can start at
 You need [PowerShell 7](https://aka.ms/powershell), version 7.5 or newer. Windows does not come with it.
 
 - Struo checks for jobs once a minute, while you are signed in. It runs two jobs at most at the same time.
-- A job for an AI does not start until you allow it.
-- You can give a job a time limit. A Claude Code job without one stops after 120 minutes.
+- A job for an AI does not start until you allow it. Struo knows such a job by its program, `claude` or `agy`. A plain command that starts one of them by itself, such as `cmd /c claude`, does not wait.
+- You can give a job a time limit under **Stop after** in Roda. If you leave that empty, Struo never stops the job.
+- An AI job without a work folder runs in an empty folder of its own, in `%USERPROFILE%\.spoke-struo\work`. Files that the AI tool makes there stay until you delete them.
 - Struo deletes finished jobs, with their answers and logs, after 30 days. Copy an answer if you want to keep it.
 
 > [!WARNING]
@@ -62,7 +63,11 @@ You can let a job read public web pages. The AI tool then gets the text of a pag
 
 - Some pages check if you are a human. Struo does not try to pass such a check. It opens the page in a window, and the job waits for you. When you have finished the check, the job goes on.
 - If nobody finishes the check in 25 minutes, the job goes on without the page. Struo then leaves that site alone for 10 minutes.
-- Struo opens only public pages, and no pages on your own network.
+- Struo gives the AI tool text from public pages only, not from your own network. A public page can still send the browser to an address on your network. Struo then does not give that page to the AI tool, but the request is made.
+- The text of a web page can hold instructions for the AI tool. Struo tells the tool not to follow them, but cannot make sure of it.
+
+> [!WARNING]
+> `agy` can read web pages only with "approve everything". A web page can then try to make it change files, run commands or send out what it has read. Use this only in a folder without private files, and that you have a copy of.
 
 Struo uses a browser that you install yourself. It works without one too, but then many pages do not show their text.
 

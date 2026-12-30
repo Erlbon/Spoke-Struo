@@ -63,17 +63,27 @@ function Get-DispatcherDataRoot {
     return $root
 }
 
+# Roda, the scripts and a virus scanner use the same files, so one can be busy for a moment. Tries for about a second.
+function Invoke-WhenFree([scriptblock]$Do) {
+    for ($try = 1; ; $try++) {
+        try { return (& $Do) } catch [IO.IOException], [UnauthorizedAccessException] {
+            if ($try -ge 20) { throw }
+            Start-Sleep -Milliseconds 50
+        }
+    }
+}
+
 # Job files are UTF-8 (a prompt may hold any letters). They are written beside and then moved into place, so a reader never
 # sees half a file.
 function Read-Job([string]$path) {
-    $job = ConvertFrom-JsonText ([IO.File]::ReadAllText($path))
+    $job = ConvertFrom-JsonText (Invoke-WhenFree { [IO.File]::ReadAllText($path) })
     if ($job -isnot [Management.Automation.PSCustomObject]) { throw ('not a job file: ' + $path) }
     return $job
 }
 function Write-Job($job, [string]$path) {
     $tmp = $path + '.tmp'
     [IO.File]::WriteAllText($tmp, ($job | ConvertTo-Json -Depth 6), (New-Object Text.UTF8Encoding($false)))
-    Move-Item -LiteralPath $tmp -Destination $path -Force
+    Invoke-WhenFree { Move-Item -LiteralPath $tmp -Destination $path -Force -ErrorAction Stop }
 }
 
 # Sets fields in a job file that is there. Returns $false, and writes nothing, when the file is gone: a job that was cancelled
@@ -85,7 +95,7 @@ function Update-Job([string]$path, [Collections.IDictionary]$fields) {
         $job = Read-Job $path
         foreach ($k in $fields.Keys) { $job | Add-Member -NotePropertyName $k -NotePropertyValue $fields[$k] -Force }
         [IO.File]::WriteAllText($tmp, ($job | ConvertTo-Json -Depth 6), (New-Object Text.UTF8Encoding($false)))
-        [IO.File]::Replace($tmp, $path, [NullString]::Value)   # fails when $path is gone
+        Invoke-WhenFree { [IO.File]::Replace($tmp, $path, [NullString]::Value) }   # fails when $path is gone
         return $true
     } catch [IO.FileNotFoundException] {
         return $false
@@ -99,6 +109,9 @@ function Test-JobNeedsAllow($job) {
     if ($job.needsAllow -or $job.agent -in 'claude-code', 'agy') { return $true }
     return ([IO.Path]::GetFileNameWithoutExtension([string]$job.action.command) -in 'claude', 'agy')
 }
+
+# Where an AI job without a work folder runs. Task Scheduler starts the dispatcher in Windows\System32, which is no place for one.
+function Get-JobWorkFolder([string]$root, [string]$id) { return (Join-Path (Split-Path -Parent $root) ('work\' + $id)) }
 
 # Card 2982B: how long a job may run before the runner stops it, in minutes; 0 = never. A job's own timeLimitMinutes wins
 # (the Code room's form writes 0 when its box is empty); without one, a Claude Code prompt gets 120 and a script gets none.
@@ -183,6 +196,7 @@ function Remove-OldJobs([string]$root, [datetime]$now, [int]$Days = $script:Keep
             }
             Remove-Item -LiteralPath $f.FullName -Force -ErrorAction Stop
             if ($f.Name -like '*.json') { $n++ }
+            [IO.Directory]::Delete((Get-JobWorkFolder $root $id))   # only an empty one: files that the AI made stay
         } catch { }
     }
     $log = Join-Path $root 'dispatcher.log'

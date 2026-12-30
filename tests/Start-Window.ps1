@@ -153,9 +153,9 @@ try {
         (Find-Kind Button 'Kopier').GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()   # no selection: the whole terminal
         Start-Sleep -Seconds 1
         $typed = (Get-Clipboard -Raw) -replace '\r?\n', ''
-        if ($typed.Contains("`"$file`"")) { break }
+        if ($typed.Contains("'$file'")) { break }
     }
-    if (-not $typed.Contains("`"$file`"")) { throw "The terminal does not show the path of the dropped picture: $typed" }
+    if (-not $typed.Contains("'$file'")) { throw "The terminal does not show the path of the dropped picture: $typed" }
     'A picture dragged to a terminal types its path.'
 }
 finally {

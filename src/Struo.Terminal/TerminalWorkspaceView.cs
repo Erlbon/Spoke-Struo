@@ -493,7 +493,7 @@ public sealed class TerminalWorkspaceView : DockPanel, IRunsPrograms
         {
             var c = new WpfTerminalControl(session, fontSize);
             c.GotKeyboardFocus += (_, _) => _onFocus(this);
-            c.TextForFiles = PictureFiles.ForTerminal;
+            c.TextForFiles = paths => PictureFiles.ForTerminal(paths, _spec.Executable is "pwsh.exe" or "powershell.exe");
             c.ClipboardBusy += paste => _onStatus(paste ? Texts.Of("Could not paste: the clipboard is busy.") : Texts.Of("Could not copy: the clipboard is busy."));
             return c;
         }

@@ -54,7 +54,7 @@ It needs PowerShell 7.5 or newer on 64-bit Windows. It does not need administrat
 | `enqueue.ps1` | Adds a job that is a plain command: `-After <time>`, `-FileExists <path>` or `-ProcessExited <pid>`, and `-TimeLimitMinutes` |
 | `enqueue-claude.ps1` | Adds a Claude Code job. `-MaxFiveHourPercent`, `-MaxWeekPercent` and `-WaitForFiveHourReset` set a usage limit |
 | `enqueue-agy.ps1` | Adds an `agy` job, with the same limits and `-Mode`, `-ApproveEverything` and `-QuotaGroup` |
-| `allow-job.ps1` | Allows a job to start. A job for an AI never starts without this |
+| `allow-job.ps1` | Allows a job to start. A job for an AI (its `agent` or its program is Claude Code or `agy`) never starts without this. A plain command that starts one by itself, such as `cmd /c claude`, does not wait |
 | `cancel-job.ps1` | Cancels a job that has not started |
 | `quota-limit.ps1` | Holds a job until its usage limit is met. It needs a reading that is less than an hour old |
 | `common.ps1` | The data folder and the job files, for all the scripts |
@@ -64,7 +64,8 @@ It needs PowerShell 7.5 or newer on 64-bit Windows. It does not need administrat
 | `statusline-dump.ps1` | Writes what Claude Code sends to its status line to a file |
 | `adapters/` | For each AI tool: how to start it, and how to read its answer and its usage |
 
-A Claude Code job without a time limit stops after 120 minutes. A plain command without one never stops.
+A Claude Code or `agy` job without `timeLimitMinutes` stops after 120 minutes. A plain command without it never stops. 0 means
+never; Roda writes that when **Stop after** is empty.
 
 If a usage figure has no known source, show "unknown". Never guess it.
 

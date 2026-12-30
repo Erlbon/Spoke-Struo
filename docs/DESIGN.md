@@ -63,6 +63,10 @@ version, Obscura has no window to show, and ego lite shares the user's signed-in
   user's settings.
 - **`agy`** has no option to add a tool for one run. Its prompt tells it the command, which it can run only with "approve everything".
 - Not tested: a real Claude Code or `agy` job that uses the web tool. Claude Code's own `claude mcp list` connects to the server.
+- `web.ps1` looks up where a name leads, and refuses a page when any of its addresses is not public. It checks the address again
+  after each read. A plain request checks each redirect before it follows it. The browsers follow redirects by themselves, so their
+  request to an address at home is made, and only the answer is refused. The browser also looks the name up again by itself, so a
+  site that changes its address between the two can still get through.
 - A waiting job keeps one of the two places, and its time limit goes on.
 
 ## Not built

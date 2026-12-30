@@ -11,3 +11,4 @@ if (-not (Test-JobNeedsAllow $job)) { Write-Output ($Id + ' does not need Allow'
 if (-not (Update-Job $path @{ needsAllow = $true; allowedAt = (Get-Stamp) })) { throw ('no queued job ' + $Id) }
 Add-LogLine $root ('ALLOW ' + $Id)
 Write-Output ($Id + ' allowed')
+if ($job.allowWeb -and '--dangerously-skip-permissions' -in $job.action.args) { Write-Output 'Take care: this job reads web pages and may do anything without asking. A web page can try to give it instructions.' }

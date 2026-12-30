@@ -21,6 +21,36 @@ function ConvertTo-ArgString([string]$s) {
     return '"' + $t + '"'
 }
 
+# Puts this process in a group of its own (a Windows job object). Every program that it starts is then in the group too, also one
+# whose own parent has ended, which taskkill /T does not find. Returns the group.
+function Enter-JobGroup {
+    Add-Type -Namespace Struo -Name JobGroup -MemberDefinition @"
+[DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern IntPtr CreateJobObjectW(IntPtr security, string name);
+[DllImport("kernel32.dll", SetLastError = true)] public static extern bool AssignProcessToJobObject(IntPtr group, IntPtr process);
+[DllImport("kernel32.dll", SetLastError = true)] public static extern bool QueryInformationJobObject(IntPtr group, int kind, IntPtr info, int size, IntPtr returned);
+"@
+    $group = [Struo.JobGroup]::CreateJobObjectW([IntPtr]::Zero, [NullString]::Value)
+    if (-not [Struo.JobGroup]::AssignProcessToJobObject($group, [Diagnostics.Process]::GetCurrentProcess().Handle)) { throw 'the time limit cannot be set' }
+    return $group
+}
+
+# Ends every program in the group but this one. More than once: a program can start another while it is being ended.
+function Stop-JobGroup([IntPtr]$Group) {
+    $most = 1000
+    $size = 8 + 8 * $most
+    $list = [Runtime.InteropServices.Marshal]::AllocHGlobal($size)
+    try {
+        for ($i = 0; $i -lt 50; $i++) {
+            $null = [Struo.JobGroup]::QueryInformationJobObject($Group, 3, $list, $size, [IntPtr]::Zero)   # 3 = the process numbers: two counts, then the numbers
+            $count = [Runtime.InteropServices.Marshal]::ReadInt32($list, 4)
+            $others = @(for ($k = 0; $k -lt $count; $k++) { [Runtime.InteropServices.Marshal]::ReadInt64($list, 8 + 8 * $k) }) -ne $PID
+            if (-not $others.Count) { return }
+            Stop-Process -Id $others -Force -ErrorAction SilentlyContinue
+            Start-Sleep -Milliseconds 100
+        }
+    } finally { [Runtime.InteropServices.Marshal]::FreeHGlobal($list) }
+}
+
 $null = Update-Job $JobFile @{ runnerPid = $PID }   # how the dispatcher sees that this job still runs
 $job = Read-Job $JobFile
 $outFile = Join-Path $root ('logs\' + $job.id + '.out.txt')
@@ -48,20 +78,24 @@ try {
     if ($web -and $job.agent -eq 'claude-code') { $a = Add-WebToClaudeArgs $a }
     $env:STRUO_JOB_FILE = $JobFile   # the web tool writes there when the job waits for you
     if ($a.Count -gt 0) { $sp.ArgumentList = (($a | ForEach-Object { ConvertTo-ArgString ([string]$_) }) -join ' ') }
-    if ($job.action.workdir) { $sp.WorkingDirectory = $job.action.workdir }
-    $folder = if ($job.action.workdir) { [string]$job.action.workdir } else { (Get-Location).ProviderPath }   # a conversation can be continued only from the folder it ran in
+    # A conversation can be continued only from the folder it ran in, so the result says which one.
+    $folder = if ($job.action.workdir) { [string]$job.action.workdir }
+        elseif (Test-JobNeedsAllow $job) { (New-Item -ItemType Directory -Force -Path (Get-JobWorkFolder $root $job.id)).FullName }
+        else { (Get-Location).ProviderPath }
+    $sp.WorkingDirectory = [WildcardPattern]::Escape($folder)   # Start-Process reads [ ] as a pattern: "Proj[1]" would run in "Proj1"
     if ($job.action.stdin) {
         $stdinText = if ($job.agent -eq 'agy') { ConvertTo-AgyInput $(if ($web) { Add-WebToAgyPrompt ([string]$job.action.stdin) } else { [string]$job.action.stdin }) } else { [string]$job.action.stdin }
         [IO.File]::WriteAllText($inFile, $stdinText, $utf8)
         $sp.RedirectStandardInput = $inFile
     }
+    $limit = Get-JobTimeLimitMinutes $job
+    if ($limit -gt 0) { $group = Enter-JobGroup }
     $p = Start-Process @sp
     $null = $p.Handle   # without this the exit code of a process that was not waited for with -Wait reads as empty
-    $limit = Get-JobTimeLimitMinutes $job
     $timedOut = $false
     if ($limit -gt 0 -and -not $p.WaitForExit([int][math]::Min($limit * 60000, [int]::MaxValue))) {
         $waited = try { (Read-Job $JobFile).waitingFor } catch { $null }
-        & taskkill.exe /PID $p.Id /T /F | Out-Null   # the program and everything it started
+        Stop-JobGroup $group
         $timedOut = $true
     }
     $p.WaitForExit()
@@ -70,8 +104,9 @@ try {
     if ($timedOut) { $note = 'stopped after ' + $limit + ' minutes (its time limit)' + $(if ($waited) { ', while it waited for you at ' + $waited.site }) }
 
     if (($job.agent -in 'claude-code', 'agy') -and -not $timedOut) {
-        $text = ''
-        if (Test-Path -LiteralPath $outFile) { $text = [IO.File]::ReadAllText($outFile, [Text.Encoding]::UTF8) }
+        # A program that the AI left running can still hold the file open for writing.
+        $reader = [IO.StreamReader]::new([IO.File]::Open($outFile, 'Open', 'Read', 'ReadWrite, Delete'), [Text.Encoding]::UTF8)
+        try { $text = $reader.ReadToEnd() } finally { $reader.Dispose() }
         $toolName = if ($job.agent -eq 'agy') { 'Antigravity CLI' } else { 'Claude Code' }
         $r = if ($job.agent -eq 'agy') { Read-AgyResult -Text $text } else { Read-ClaudeCodeResult -Text $text }
         if ($r.ok) {
