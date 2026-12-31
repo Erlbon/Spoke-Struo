@@ -1,6 +1,7 @@
 // Spoke-Struo. Licensed under the Apache License 2.0.
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -28,6 +29,7 @@ namespace Struo
             using var show = new EventWaitHandle(false, EventResetMode.AutoReset, name, out bool first);
             if (!first) { show.Set(); return; }
 
+            Texts.ShowNorwegian = Texts.Choose(Environment.GetEnvironmentVariable("STRUO_LANGUAGE"), RodaSettings.Saved("Language"), CultureInfo.CurrentUICulture);
             var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
             RodaErrors.Catch(app, "Struo", Texts.ShowNorwegian);
             var look = app.Resources.MergedDictionaries;

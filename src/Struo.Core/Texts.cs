@@ -1,8 +1,8 @@
 // Spoke-Struo. Licensed under the Apache License 2.0.
-// The words Struo's window shows. The code writes them in English; on a Windows that shows Norwegian they are shown in
-// Norwegian. A text that is missing here stays English. TextsTests checks that every Texts.Of("...") has a line here.
+// The words Struo's window shows. The code writes them in English; when Roda is in Norwegian, or without Roda
+// when Windows is, they are shown in Norwegian. A text that is missing here stays English. TextsTests checks that
+// every Texts.Of("...") has a line here.
 
-using System;
 using System.Collections.Generic;
 using System.Globalization;
 
@@ -10,11 +10,15 @@ namespace Struo.Core
 {
     public static class Texts
     {
-        /// <summary>Read once, at the start. STRUO_LANGUAGE ("nb" or "en") replaces Windows' display language.</summary>
-        public static readonly bool ShowNorwegian = Choose(Environment.GetEnvironmentVariable("STRUO_LANGUAGE"), CultureInfo.CurrentUICulture);
+        /// <summary>Set once, at the start.</summary>
+        public static bool ShowNorwegian { get; set; }
 
-        public static bool Choose(string wanted, CultureInfo windows) => string.IsNullOrWhiteSpace(wanted)
-            ? IsNorwegian(windows.TwoLetterISOLanguageName) : IsNorwegian(wanted.Trim().ToLowerInvariant());
+        /// <param name="wanted">STRUO_LANGUAGE ("nb" or "en"): replaces the others.</param>
+        /// <param name="roda">Roda's language ("nb_NO"): null without Roda, "" when nobody has chosen one: Roda is in English then, whatever Windows is in.</param>
+        public static bool Choose(string wanted, string roda, CultureInfo windows) =>
+            !string.IsNullOrWhiteSpace(wanted) ? IsNorwegian(wanted.Trim().ToLowerInvariant())
+            : roda != null ? roda == "nb_NO"
+            : IsNorwegian(windows.TwoLetterISOLanguageName);
 
         private static bool IsNorwegian(string code) => code is "nb" or "nn" or "no"; // Bokmål, Nynorsk
 
