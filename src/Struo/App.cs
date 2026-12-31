@@ -29,17 +29,14 @@ namespace Struo
             if (!first) { show.Set(); return; }
 
             var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
-            app.DispatcherUnhandledException += (s, e) =>
-            {
-                MessageBox.Show(e.Exception.Message, "Struo", MessageBoxButton.OK, MessageBoxImage.Warning);
-                e.Handled = true;
-            };
+            RodaErrors.Catch(app, "Struo", Texts.ShowNorwegian);
             var look = app.Resources.MergedDictionaries;
             look.Add(RodaSettings.Colours(RodaSettings.IsDark));
             look.Add(new ResourceDictionary { Source = new Uri("/Struo;component/Look.xaml", UriKind.Relative) });
             if (Texts.ShowNorwegian) WindowFrame.InNorwegian(app.Resources);
             WindowIcon.Changed += () => look[0] = RodaSettings.Colours(RodaSettings.IsDark);
             var window = new MainWindow(new SettingsStore(data), Modules());
+            WindowPlace.RememberIn(window, Path.Combine(data, "window.txt"));
             app.SessionEnding += (s, e) => window.AskBeforeClosing = false; // Windows shuts down: a question would only hold it up
             ThreadPool.RegisterWaitForSingleObject(show, (s, t) => window.Dispatcher.BeginInvoke(() =>
             {
@@ -50,12 +47,8 @@ namespace Struo
         }
     }
 
-    internal sealed class WindowPlace
+    internal sealed class WindowSettings
     {
-        public double Left { get; set; }
-        public double Top { get; set; }
-        public double Width { get; set; }
-        public double Height { get; set; }
         public bool OnTop { get; set; }
     }
 
@@ -75,16 +68,9 @@ namespace Struo
             FontFamily = RodaFonts.Text;
             FontSize = RodaFonts.MediumSize;
             Title = modules.Length == 1 ? "Struo – " + modules[0].Title : "Struo";
-            var place = store.Load<WindowPlace>("window");
             Width = 1100; Height = 720; MinWidth = 620; MinHeight = 400;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
-            var screens = new Rect(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop, SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight);
-            if (place.Width >= MinWidth && place.Height >= MinHeight && screens.Contains(new Point(place.Left + place.Width / 2, place.Top + 20)))
-            {
-                WindowStartupLocation = WindowStartupLocation.Manual;
-                Left = place.Left; Top = place.Top; Width = place.Width; Height = place.Height;
-            }
-            Topmost = place.OnTop;
+            Topmost = store.Load<WindowSettings>("window").OnTop;
 
             var about = new Button { Content = Texts.Of("About"), Margin = new Thickness(0, 0, 8, 4), Padding = new Thickness(10, 3, 10, 3) };
             about.Click += (s, e) => AboutWindow.ShowFor(this, Status);
@@ -115,9 +101,7 @@ namespace Struo
             Closing += (s, e) =>
             {
                 if (AskBeforeClosing && !MayEndPrograms()) { e.Cancel = true; return; }
-                Rect r = WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;
-                if (r.IsEmpty) return;
-                try { _store.Save("window", new WindowPlace { Left = r.Left, Top = r.Top, Width = r.Width, Height = r.Height, OnTop = Topmost }); }
+                try { _store.Save("window", new WindowSettings { OnTop = Topmost }); }
                 catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { }
             };
         }
