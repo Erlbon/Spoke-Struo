@@ -91,6 +91,7 @@ namespace Struo.Pictures
 
             var wrap = new FrameworkElementFactory(typeof(WrapPanel));
             _list.ItemsPanel = new ItemsPanelTemplate(wrap);
+            _list.SetResourceReference(ItemsControl.ItemContainerStyleProperty, typeof(ListBoxItem));   // a Tile does not find it by itself
             ScrollViewer.SetHorizontalScrollBarVisibility(_list, ScrollBarVisibility.Disabled);
             _list.SelectionChanged += (s, e) => ShowSelected();
             _list.MouseDoubleClick += (s, e) => { if (Over(e) != null) OpenIt(); };

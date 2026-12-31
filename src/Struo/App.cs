@@ -6,6 +6,7 @@ using System.Linq;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
+using Roda.Common;
 using Struo.Core;
 using Struo.Pictures;
 using Struo.Terminal;
@@ -27,11 +28,20 @@ namespace Struo
             using var show = new EventWaitHandle(false, EventResetMode.AutoReset, name, out bool first);
             if (!first) { show.Set(); return; }
 
-            var app = new Application { ThemeMode = ThemeMode.System, ShutdownMode = ShutdownMode.OnMainWindowClose };
+            var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
             app.DispatcherUnhandledException += (s, e) =>
             {
                 MessageBox.Show(e.Exception.Message, "Struo", MessageBoxButton.OK, MessageBoxImage.Warning);
                 e.Handled = true;
+            };
+            var look = app.Resources.MergedDictionaries;
+            look.Add(RodaSettings.Colours(RodaSettings.IsDark));
+            look.Add(new ResourceDictionary { Source = new Uri("/Struo;component/Look.xaml", UriKind.Relative) });
+            RodaTitleBar.MatchAll(() => RodaSettings.IsDark);
+            WindowIcon.Changed += () =>
+            {
+                look[0] = RodaSettings.Colours(RodaSettings.IsDark);
+                foreach (Window w in app.Windows) RodaTitleBar.Match(w, RodaSettings.IsDark);
             };
             var window = new MainWindow(new SettingsStore(data), Modules());
             app.SessionEnding += (s, e) => window.AskBeforeClosing = false; // Windows shuts down: a question would only hold it up
@@ -63,6 +73,10 @@ namespace Struo
         public MainWindow(SettingsStore store, IStruoModule[] modules)
         {
             _store = store;
+            SetResourceReference(BackgroundProperty, "SettingsContentBackground");
+            SetResourceReference(ForegroundProperty, "RodaBarText");
+            FontFamily = RodaFonts.Text;
+            FontSize = RodaFonts.MediumSize;
             Title = modules.Length == 1 ? "Struo – " + modules[0].Title : "Struo";
             var place = store.Load<WindowPlace>("window");
             Width = 1100; Height = 720; MinWidth = 620; MinHeight = 400;

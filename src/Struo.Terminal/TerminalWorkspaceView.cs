@@ -84,9 +84,9 @@ public sealed class TerminalWorkspaceView : DockPanel, IRunsPrograms
         var doubleRule = new Border
         {
             Height = 4,
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0x9A, 0xA0, 0xA8)),
             BorderThickness = new Thickness(0, 1, 0, 1),
         };
+        doubleRule.SetResourceReference(Border.BorderBrushProperty, "RodaBarLine");
 
         var headerStack = new StackPanel();
         headerStack.Children.Add(toolbar);
@@ -251,8 +251,8 @@ public sealed class TerminalWorkspaceView : DockPanel, IRunsPrograms
                         Width = 4,
                         HorizontalAlignment = HorizontalAlignment.Stretch,
                         VerticalAlignment = VerticalAlignment.Stretch,
-                        Background = new SolidColorBrush(Color.FromRgb(0x31, 0x3B, 0x4F)),
                     };
+                    splitter.SetResourceReference(BackgroundProperty, "SettingsWindowBackground");
                     Grid.SetColumn(splitter, i * 2 + 1);
                     Grid.SetRow(splitter, 0);
                     _paneContainer.Children.Add(splitter);
@@ -273,8 +273,8 @@ public sealed class TerminalWorkspaceView : DockPanel, IRunsPrograms
                         Height = 4,
                         HorizontalAlignment = HorizontalAlignment.Stretch,
                         VerticalAlignment = VerticalAlignment.Stretch,
-                        Background = new SolidColorBrush(Color.FromRgb(0x31, 0x3B, 0x4F)),
                     };
+                    splitter.SetResourceReference(BackgroundProperty, "SettingsWindowBackground");
                     Grid.SetRow(splitter, i * 2 + 1);
                     Grid.SetColumn(splitter, 0);
                     _paneContainer.Children.Add(splitter);
@@ -306,14 +306,12 @@ public sealed class TerminalWorkspaceView : DockPanel, IRunsPrograms
         return btn;
     }
 
-    private static FrameworkElement MakeSeparator() => new Border
+    private static FrameworkElement MakeSeparator()
     {
-        Width = 1,
-        Height = 18,
-        Margin = new Thickness(4, 0, 8, 0),
-        Background = new SolidColorBrush(Color.FromRgb(0x9A, 0xA0, 0xA8)),
-        Opacity = 0.6,
-    };
+        var line = new Border { Width = 1, Height = 18, Margin = new Thickness(4, 0, 8, 0) };
+        line.SetResourceReference(Border.BackgroundProperty, "RodaBarLine");
+        return line;
+    }
 
     private sealed class TerminalPane : IDisposable
     {
@@ -355,20 +353,20 @@ public sealed class TerminalWorkspaceView : DockPanel, IRunsPrograms
             {
                 Width = 7,
                 Height = 7,
-                Fill = new SolidColorBrush(Color.FromRgb(0x2D, 0x7A, 0x4F)),
                 Margin = new Thickness(0, 0, 6, 0),
                 VerticalAlignment = VerticalAlignment.Center,
             };
+            Dot("RodaBarMuted");
 
             _titleText = new TextBlock
             {
                 Text = spec.DisplayName,
                 FontSize = 11.5,
                 FontWeight = FontWeights.SemiBold,
-                Foreground = new SolidColorBrush(Color.FromRgb(0xE6, 0xE9, 0xEF)),
                 VerticalAlignment = VerticalAlignment.Center,
                 TextTrimming = TextTrimming.CharacterEllipsis,
             };
+            _titleText.SetResourceReference(TextBlock.ForegroundProperty, "RodaBarText");
 
             _restartBtn = new Button
             {
@@ -393,10 +391,10 @@ public sealed class TerminalWorkspaceView : DockPanel, IRunsPrograms
 
             var header = new DockPanel
             {
-                Background = new SolidColorBrush(Color.FromRgb(0x1E, 0x25, 0x35)),
                 Height = 24,
                 LastChildFill = true,
             };
+            header.SetResourceReference(BackgroundProperty, "RodaBarRise");
             DockPanel.SetDock(closeBtn, Dock.Right);
             DockPanel.SetDock(_restartBtn, Dock.Right);
             header.Children.Add(closeBtn);
@@ -416,32 +414,29 @@ public sealed class TerminalWorkspaceView : DockPanel, IRunsPrograms
 
             Root = new Border
             {
-                BorderBrush = new SolidColorBrush(Color.FromRgb(0x31, 0x3B, 0x4F)),
                 BorderThickness = new Thickness(1),
                 Child = panel,
             };
+            SetActive(false);
             Root.PreviewMouseDown += (_, _) => _onFocus(this);
         }
 
-        public void SetActive(bool active)
-        {
-            Root.BorderBrush = active
-                ? new SolidColorBrush(Color.FromRgb(0x3C, 0x5F, 0x86))
-                : new SolidColorBrush(Color.FromRgb(0x31, 0x3B, 0x4F));
-        }
+        public void SetActive(bool active) => Root.SetResourceReference(Border.BorderBrushProperty, active ? "RodaAccent" : "RodaBarLine");
+
+        private void Dot(string colour) => _dot.SetResourceReference(Shape.FillProperty, colour);
 
         public void Start()
         {
             try
             {
                 _session.StartPty(_spec);
-                _dot.Fill = new SolidColorBrush(Color.FromRgb(0x4E, 0xBA, 0x7D));
+                Dot("RunningDot");
                 _restartBtn.Visibility = Visibility.Collapsed;
                 _onStatus(Texts.Of("Started {0}", _spec.DisplayName));
             }
             catch (Exception ex)
             {
-                _dot.Fill = new SolidColorBrush(Color.FromRgb(0xE8, 0xA3, 0x3D));
+                Dot("RodaAlertYellow");
                 _restartBtn.Visibility = Visibility.Visible;
                 _session.FeedOutputText("\r\n" + Texts.Of("Could not start {0}: {1}", _spec.Executable, ex.Message) + "\r\n");
                 _onStatus(Texts.Of("Could not start {0}: {1}", _spec.DisplayName, ex.Message));
@@ -481,7 +476,7 @@ public sealed class TerminalWorkspaceView : DockPanel, IRunsPrograms
                 if (_disposed) return;
                 Root.Dispatcher.BeginInvoke(() =>
                 {
-                    _dot.Fill = new SolidColorBrush(Color.FromRgb(0xE8, 0xA3, 0x3D));
+                    Dot("RodaAlertYellow");
                     _restartBtn.Visibility = Visibility.Visible;
                     _onStatus(Texts.Of("{0} exited ({1})", _spec.DisplayName, code));
                 });

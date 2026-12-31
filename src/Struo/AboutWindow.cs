@@ -7,6 +7,7 @@ using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
+using Roda.Common;
 using Struo.Core;
 
 namespace Struo
@@ -37,21 +38,24 @@ namespace Struo
             ResizeMode = ResizeMode.NoResize;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
             ShowInTaskbar = false;
+            SetResourceReference(BackgroundProperty, "SettingsContentBackground");
+            SetResourceReference(ForegroundProperty, "RodaBarText");
+            FontFamily = RodaFonts.Text;
+            FontSize = RodaFonts.MediumSize;
             Fill();
             WindowIcon.Changed += Fill;
             Closed += (s, e) => WindowIcon.Changed -= Fill;
             KeyDown += (s, e) => { if (e.Key == Key.Escape) Close(); };
         }
 
-        /// <summary>The picture, the mark and the links follow Windows' setting for programs, as the page does.</summary>
+        /// <summary>Filled again when the look changes.</summary>
         private void Fill()
         {
-            bool light = WindowIcon.ProgramsLight;
-            Brush amber = new SolidColorBrush(light ? Color.FromRgb(0x8A, 0x64, 0x10) : Color.FromRgb(0xE8, 0xA3, 0x3D));
+            var amber = (Brush)FindResource("RodaAccent");
             var page = new StackPanel { Margin = new Thickness(28, 22, 28, 18) };
 
             var head = new DockPanel();
-            var icon = new Image { Source = WindowIcon.Picture(light, 48), Width = 48, Height = 48, VerticalAlignment = VerticalAlignment.Top };
+            var icon = new Image { Source = WindowIcon.Picture(!RodaSettings.IsDark, 48), Width = 48, Height = 48, VerticalAlignment = VerticalAlignment.Top };
             DockPanel.SetDock(icon, Dock.Right);
             head.Children.Add(icon);
             var words = new StackPanel();
@@ -91,7 +95,7 @@ namespace Struo
             page.Children.Add(built);
 
             var made = new DockPanel { Margin = new Thickness(24, 10, 24, 10) };
-            var mark = new Path { Data = Geometry.Parse(Mark), Fill = light ? Brushes.Black : Brushes.White, Stretch = Stretch.Uniform,
+            var mark = new Path { Data = Geometry.Parse(Mark), Fill = (Brush)FindResource("RodaBarText"), Stretch = Stretch.Uniform,
                 Width = 28, Height = 28, Cursor = Cursors.Hand, ToolTip = Feedback.Erlbon };
             mark.MouseLeftButtonUp += (s, e) => Open(Feedback.Erlbon);
             DockPanel.SetDock(mark, Dock.Right);
@@ -101,7 +105,7 @@ namespace Struo
             made.Children.Add(by);
 
             var all = new DockPanel();
-            var line = new Border { BorderThickness = new Thickness(0, 1, 0, 0), BorderBrush = new SolidColorBrush(Color.FromArgb(0x40, 0x80, 0x80, 0x80)), Child = made };
+            var line = new Border { BorderThickness = new Thickness(0, 1, 0, 0), BorderBrush = (Brush)FindResource("PaneLine"), Child = made };
             DockPanel.SetDock(line, Dock.Bottom);
             all.Children.Add(line);
             all.Children.Add(page);
@@ -114,7 +118,7 @@ namespace Struo
             var t = new TextBlock { TextWrapping = TextWrapping.Wrap, Opacity = 0.8, FontSize = 13 };
             foreach (var (text, page) in parts)
             {
-                if (page == null) { t.Inlines.Add(new Run(text) { Foreground = SystemColors.GrayTextBrush }); continue; }
+                if (page == null) { t.Inlines.Add(new Run(text) { Foreground = (Brush)FindResource("RodaBarMuted") }); continue; }
                 var link = new Hyperlink(new Run(text)) { Foreground = amber, TextDecorations = null, ToolTip = page };
                 link.Click += (s, e) => Open(page);
                 t.Inlines.Add(link);
