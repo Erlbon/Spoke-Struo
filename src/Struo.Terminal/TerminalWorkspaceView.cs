@@ -191,13 +191,11 @@ public sealed class TerminalWorkspaceView : DockPanel, IRunsPrograms
 
         if (pane.IsRunning)
         {
-            MessageBoxResult answer = MessageBox.Show(
+            bool close = _host.Ask(
                 Texts.Of("{0} is still running. If you close it, the program ends, and you can lose unsaved work.", pane.Title),
                 Texts.Of("Close pane"),
-                MessageBoxButton.OKCancel,
-                MessageBoxImage.Warning,
-                MessageBoxResult.Cancel);
-            if (answer != MessageBoxResult.OK) return;
+                Texts.Of("Close pane"));
+            if (!close) return;
         }
 
         _panes.RemoveAt(idx);

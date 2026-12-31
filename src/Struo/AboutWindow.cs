@@ -38,6 +38,7 @@ namespace Struo
             ResizeMode = ResizeMode.NoResize;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
             ShowInTaskbar = false;
+            SetResourceReference(StyleProperty, "RodaWindow");
             SetResourceReference(BackgroundProperty, "SettingsContentBackground");
             SetResourceReference(ForegroundProperty, "RodaBarText");
             FontFamily = RodaFonts.Text;

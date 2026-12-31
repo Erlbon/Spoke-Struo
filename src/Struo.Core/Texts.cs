@@ -11,7 +11,7 @@ namespace Struo.Core
     public static class Texts
     {
         /// <summary>Read once, at the start. STRUO_LANGUAGE ("nb" or "en") replaces Windows' display language.</summary>
-        private static readonly bool ShowNorwegian = Choose(Environment.GetEnvironmentVariable("STRUO_LANGUAGE"), CultureInfo.CurrentUICulture);
+        public static readonly bool ShowNorwegian = Choose(Environment.GetEnvironmentVariable("STRUO_LANGUAGE"), CultureInfo.CurrentUICulture);
 
         public static bool Choose(string wanted, CultureInfo windows) => string.IsNullOrWhiteSpace(wanted)
             ? IsNorwegian(windows.TwoLetterISOLanguageName) : IsNorwegian(wanted.Trim().ToLowerInvariant());
@@ -32,9 +32,9 @@ namespace Struo.Core
             // The window
             ["Pictures"] = "Bilder",
             ["Terminal"] = "Terminal",
-            ["Keep on top"] = "Hold øverst",
             ["About"] = "Om",
             ["Close Struo"] = "Lukk Struo",
+            ["Cancel"] = "Avbryt",
             ["These programs are still running in Struo: {0}.\n\nIf you close Struo, they end, and you can lose unsaved work."] = "Disse programmene kjører fortsatt i Struo: {0}.\n\nHvis du lukker Struo, avsluttes de, og du kan miste arbeid som ikke er lagret.",
 
             // The Pictures tab
