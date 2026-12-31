@@ -36,7 +36,7 @@ GitHub builds with a fixed commit of Spoke-Quadrum. After a change there, change
 The code writes each text in English: `Texts.Of("New picture: {0}", name)`. `src/Struo.Core/Texts.cs` holds the Norwegian.
 A test fails if a text has no Norwegian, or if a line there is not used.
 
-The window follows the display language of Windows. The variable `STRUO_LANGUAGE` (`nb` or `en`) replaces it.
+The window follows the language of Roda, or without Roda the display language of Windows. The variable `STRUO_LANGUAGE` (`nb` or `en`) replaces it.
 
 ## The dispatcher
 

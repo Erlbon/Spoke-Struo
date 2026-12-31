@@ -40,14 +40,17 @@ namespace Struo.Core.Tests
         }
 
         [Theory]
-        [InlineData(null, "nb-NO", true)]
-        [InlineData(null, "nn-NO", true)]
-        [InlineData("", "en-US", false)]
-        [InlineData(null, "sv-SE", false)]
-        [InlineData("nb", "en-US", true)]
-        [InlineData("en", "nb-NO", false)]
-        public void FollowsWindowsUnlessAnotherLanguageIsAskedFor(string asked, string windows, bool norwegian) =>
-            Assert.Equal(norwegian, Texts.Choose(asked, new CultureInfo(windows)));
+        [InlineData(null, null, "nb-NO", true)]
+        [InlineData(null, null, "nn-NO", true)]
+        [InlineData("", null, "en-US", false)]
+        [InlineData(null, null, "sv-SE", false)]
+        [InlineData(null, "", "nb-NO", false)]
+        [InlineData(null, "nb_NO", "en-US", true)]
+        [InlineData(null, "en_US", "nb-NO", false)]
+        [InlineData("nb", "en_US", "en-US", true)]
+        [InlineData("en", "nb_NO", "nb-NO", false)]
+        public void FollowsRodaThenWindowsUnlessAnotherLanguageIsAskedFor(string asked, string roda, string windows, bool norwegian) =>
+            Assert.Equal(norwegian, Texts.Choose(asked, roda, new CultureInfo(windows)));
 
         [Fact]
         public void PutsTheValuesIn()
