@@ -12,4 +12,5 @@
     <ProjectReference Include="..\Struo.Pictures\Struo.Pictures.csproj" />
     <ProjectReference Include="..\Struo.Terminal\Struo.Terminal.csproj" />
   </ItemGroup>
+  <Import Project="..\..\Roda-Look\Roda-Look.props" />
 </Project>

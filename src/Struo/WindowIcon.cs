@@ -9,24 +9,22 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Microsoft.Win32;
+using Roda.Common;
 
 namespace Struo
 {
     /// <summary>
-    /// The program's icon, dark or light as Windows is set, as in Spoke-Sincere. Windows has two settings: one for programs
-    /// (the title bar, and Struo's own pages) and one for itself (the taskbar). The file, the Start menu and a pinned
+    /// The program's icon, dark or light, as in Spoke-Sincere: on the title bar as Struo's own pages (Roda's theme, or without
+    /// Roda Windows' setting for programs), on the taskbar as Windows' setting for itself. The file, the Start menu and a pinned
     /// button have one fixed icon, the dark one.
     /// </summary>
     internal static class WindowIcon
     {
-        private const string Key = @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
+        private const string Key = @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
         private static readonly byte[] Dark = Read("Struo.ico"), Light = Read("Struo-light.ico");
         private static (bool Programs, bool Taskbar)? _shown;
 
-        /// <summary>Windows' setting for programs, which Struo's pages follow too.</summary>
-        public static bool ProgramsLight => IsLight("AppsUseLightTheme", true);
-
-        /// <summary>After either of Windows' settings changed.</summary>
+        /// <summary>After the look or Windows' setting for the taskbar changed.</summary>
         public static event Action Changed;
 
         private static byte[] Read(string name)
@@ -52,7 +50,7 @@ namespace Struo
 
         private static void Show(Window window)
         {
-            var now = (Programs: ProgramsLight, Taskbar: IsLight("SystemUsesLightTheme", false));
+            var now = (Programs: !RodaSettings.IsDark, Taskbar: TaskbarIsLight);
             if (now == _shown) return;
             bool first = _shown == null;
             _shown = now;
@@ -75,11 +73,7 @@ namespace Struo
             return CreateIconFromResourceEx(ico.AsSpan(best.At, best.Length).ToArray(), best.Length, true, 0x00030000, want, want, 0);
         }
 
-        private static bool IsLight(string name, bool otherwise)
-        {
-            using RegistryKey k = Registry.CurrentUser.OpenSubKey(Key);
-            return k?.GetValue(name) is int v ? v != 0 : otherwise;
-        }
+        private static bool TaskbarIsLight => Registry.GetValue(Key, "SystemUsesLightTheme", 0) is int v && v != 0;
 
         private const int WmSetIcon = 0x80, SmCxIcon = 11;
         private static readonly IntPtr IconBig = 1;
