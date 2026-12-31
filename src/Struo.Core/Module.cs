@@ -26,5 +26,7 @@ namespace Struo.Core
         T LoadSettings<T>(string moduleId) where T : class, new();
         void SaveSettings<T>(string moduleId, T settings) where T : class;
         void Status(string text);
+        /// <summary>Asks before something is lost. Enter presses Cancel.</summary>
+        bool Ask(string text, string title, string action);
     }
 }

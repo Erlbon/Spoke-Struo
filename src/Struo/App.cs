@@ -37,12 +37,8 @@ namespace Struo
             var look = app.Resources.MergedDictionaries;
             look.Add(RodaSettings.Colours(RodaSettings.IsDark));
             look.Add(new ResourceDictionary { Source = new Uri("/Struo;component/Look.xaml", UriKind.Relative) });
-            RodaTitleBar.MatchAll(() => RodaSettings.IsDark);
-            WindowIcon.Changed += () =>
-            {
-                look[0] = RodaSettings.Colours(RodaSettings.IsDark);
-                foreach (Window w in app.Windows) RodaTitleBar.Match(w, RodaSettings.IsDark);
-            };
+            if (Texts.ShowNorwegian) WindowFrame.InNorwegian(app.Resources);
+            WindowIcon.Changed += () => look[0] = RodaSettings.Colours(RodaSettings.IsDark);
             var window = new MainWindow(new SettingsStore(data), Modules());
             app.SessionEnding += (s, e) => window.AskBeforeClosing = false; // Windows shuts down: a question would only hold it up
             ThreadPool.RegisterWaitForSingleObject(show, (s, t) => window.Dispatcher.BeginInvoke(() =>
@@ -73,6 +69,7 @@ namespace Struo
         public MainWindow(SettingsStore store, IStruoModule[] modules)
         {
             _store = store;
+            SetResourceReference(StyleProperty, "RodaWindow");
             SetResourceReference(BackgroundProperty, "SettingsContentBackground");
             SetResourceReference(ForegroundProperty, "RodaBarText");
             FontFamily = RodaFonts.Text;
@@ -89,14 +86,10 @@ namespace Struo
             }
             Topmost = place.OnTop;
 
-            var onTop = new CheckBox { Content = Texts.Of("Keep on top"), IsChecked = Topmost, Margin = new Thickness(0, 0, 12, 4) };
-            onTop.Click += (s, e) => Topmost = onTop.IsChecked == true;
             var about = new Button { Content = Texts.Of("About"), Margin = new Thickness(0, 0, 8, 4), Padding = new Thickness(10, 3, 10, 3) };
             about.Click += (s, e) => AboutWindow.ShowFor(this, Status);
             var bottom = new DockPanel();
-            DockPanel.SetDock(onTop, Dock.Right);
             DockPanel.SetDock(about, Dock.Right);
-            bottom.Children.Add(onTop);
             bottom.Children.Add(about);
             bottom.Children.Add(_status);
 
@@ -139,10 +132,12 @@ namespace Struo
         private bool MayEndPrograms()
         {
             string[] names = _running.SelectMany(r => r.StillRunning()).Distinct().ToArray();
-            return names.Length == 0 || MessageBox.Show(this,
+            return names.Length == 0 || Ask(
                 Texts.Of("These programs are still running in Struo: {0}.\n\nIf you close Struo, they end, and you can lose unsaved work.", string.Join(", ", names)),
-                Texts.Of("Close Struo"), MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK;
+                Texts.Of("Close Struo"), Texts.Of("Close Struo"));
         }
+
+        public bool Ask(string text, string title, string action) => RodaQuestion.Ask(this, text, title, action, cancel: Texts.Of("Cancel"), safe: true, sign: RodaQuestion.Warning) == true;
 
         public T LoadSettings<T>(string id) where T : class, new() => _store.Load<T>(id);
         public void SaveSettings<T>(string id, T settings) where T : class => _store.Save(id, settings);

@@ -7,9 +7,7 @@ param(
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing, System.Windows.Forms
 
-Add-Type -Namespace Test -Name User32 -MemberDefinition '[DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr dialog, int id);
-[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, uint message, IntPtr w, IntPtr l);
-[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+Add-Type -Namespace Test -Name User32 -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
 [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int x, int y, uint data, UIntPtr extra);'
 $Exe = (Resolve-Path $Exe).Path
 $Pictures = (New-Item -ItemType Directory -Force $Pictures).FullName
@@ -49,7 +47,7 @@ try {
     if ($struo.MainWindowHandle -eq 0) { throw 'Struo opened no window' }
     $window = $auto::FromHandle($struo.MainWindowHandle)
 
-    foreach ($text in 'Kopier forespørsel', 'Mapper ▾', 'Vis i mappe', 'Hold øverst') { $null = Find-Text $window $text }
+    foreach ($text in 'Kopier forespørsel', 'Mapper ▾', 'Vis i mappe', 'Alltid øverst') { $null = Find-Text $window $text }
     Save-Screen 'pictures-tab'
 
     $tab = $window.FindFirst($tree::Descendants, [System.Windows.Automation.AndCondition]::new((Named 'Terminal'),
@@ -79,9 +77,8 @@ try {
         }
         if (-not $question) { throw 'Struo did not ask before it closed' }
         Save-Screen "close-question-$button"
-        # Windows' own message box: its buttons have the numbers 1 (OK) and 2 (Cancel). 0xF5 is a click.
-        $id = @{ cancel = 2; ok = 1 }[$button]
-        $null = [Test.User32]::PostMessage([Test.User32]::GetDlgItem([IntPtr]$question.Current.NativeWindowHandle, $id), 0xF5, [IntPtr]::Zero, [IntPtr]::Zero)
+        $question.FindFirst($tree::Descendants, [System.Windows.Automation.AndCondition]::new((Named @{ cancel = 'Avbryt'; ok = 'Lukk Struo' }[$button]),
+            [System.Windows.Automation.PropertyCondition]::new($auto::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button))).GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     }
     Answer-Question 'cancel'
     if ($struo.WaitForExit(3000)) { throw 'Struo closed after Cancel' }
